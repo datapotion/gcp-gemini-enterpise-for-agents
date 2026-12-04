@@ -1,0 +1,25 @@
+# Agent Platform Accelerator (GCP POC)
+
+A reusable GenAI/agent **platform** on Google Cloud: landing zone, IAM, networking,
+LLM gateway (Apigee), guardrails (Model Armor), agent runtimes (Agent Runtime / Cloud Run / GKE),
+registry, evaluation, monitoring, cost governance and CI/CD — all in Terraform.
+Agents are deliberately simple; the platform is the point.
+
+**Working model:** code lives here → GitHub → run in Cloud Shell. After Phase 0, Cloud Build runs Terraform.
+
+| Phase | Topic | Status |
+|---|---|---|
+| 0 | Bootstrap: projects, state bucket, CI identity, budget | **in progress** — [runbook](docs/phases/phase-0-bootstrap.md) |
+| 0b | Cloud Build pipeline (plan on PR, apply on merge) | |
+| 1 | IAM per team | |
+| 2 | Networking | |
+| 3 | VPC Service Controls (written, not enforced — ADR-001) | |
+| 4 | Apigee LLM gateway + Model Armor | |
+| 5 | Runtimes: Agent Runtime vs Cloud Run vs GKE | |
+| 6 | Registries | |
+| 7 | Evaluation gate | |
+| 8 | Monitoring + cost optimization | |
+| 9 | Gemini Enterprise rollout | |
+| 10 | Packaging + consulting artefacts | |
+
+Every file starts with a `SERVICE / LAYER / WHY` header. Terms: [docs/glossary.md](docs/glossary.md). Decisions: [docs/adr/](docs/adr/).
