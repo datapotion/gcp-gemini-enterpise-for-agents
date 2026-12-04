@@ -1,0 +1,16 @@
+# Terraform working files and state (state lives in GCS, never in git)
+.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+*.tfplan
+
+# Real variable values (billing account id etc.) — only the .example is committed
+terraform.tfvars
+*.auto.tfvars
+
+# Python
+__pycache__/
+.venv/
+*.pyc
+.env

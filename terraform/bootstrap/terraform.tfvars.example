@@ -1,0 +1,6 @@
+# Copy to terraform.tfvars and fill in. terraform.tfvars is git-ignored.
+platform_project_id = "agentplat-platform-CHANGEME" # same as in scripts/00-seed.sh
+team_a_project_id   = "agentplat-team-a-CHANGEME"   # new, globally unique
+billing_account_id  = "XXXXXX-XXXXXX-XXXXXX"
+region              = "us-central1"
+budget_amount       = 50 # in your billing account's currency
