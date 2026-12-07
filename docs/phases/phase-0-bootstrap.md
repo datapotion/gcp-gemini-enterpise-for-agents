@@ -22,10 +22,12 @@ git clone https://github.com/<you>/<repo>.git && cd <repo>
 
 **2. Seed the platform project (one-time, by hand)**
 ```bash
-gcloud billing accounts list          # copy the ACCOUNT_ID
-nano scripts/00-seed.sh               # set PLATFORM_PROJECT_ID and BILLING_ACCOUNT_ID
+export PLATFORM_PROJECT_ID="agentplat-platform-<suffix>"
+export BILLING_ACCOUNT_ID="$(gcloud billing accounts list --format='value(name.basename())' --limit=1)"
+echo $BILLING_ACCOUNT_ID              # check it's the right account
 bash scripts/00-seed.sh
 ```
+Values come from environment variables so account details never get committed to git.
 
 **3. Configure Terraform**
 ```bash

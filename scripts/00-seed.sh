@@ -5,18 +5,18 @@
 #           project by hand and switches on the APIs Terraform itself calls.
 #           Everything after this script is Terraform.
 #
-# Run in Cloud Shell:   bash scripts/00-seed.sh
+# Run in Cloud Shell (values come from the environment, never from git):
+#   export PLATFORM_PROJECT_ID="agentplat-platform-<suffix>"   # globally unique
+#   export BILLING_ACCOUNT_ID="$(gcloud billing accounts list --format='value(name.basename())' --limit=1)"
+#     (takes your first billing account; check with: echo $BILLING_ACCOUNT_ID)
+#   bash scripts/00-seed.sh
 set -euo pipefail
 
-# ---- EDIT THESE ------------------------------------------------------------
-# Project IDs are GLOBALLY unique across all of GCP. Add your initials/digits.
-PLATFORM_PROJECT_ID="agentplat-platform-ab838"
-# Find yours with:  gcloud billing accounts list
-BILLING_ACCOUNT_ID="01E4AD-B4FAE7-BFBE69"
-# ----------------------------------------------------------------------------
+PLATFORM_PROJECT_ID="${PLATFORM_PROJECT_ID:-}"
+BILLING_ACCOUNT_ID="${BILLING_ACCOUNT_ID:-}"
 
-if [[ "$PLATFORM_PROJECT_ID" == *CHANGEME* || "$BILLING_ACCOUNT_ID" == XXXXXX* ]]; then
-  echo "Edit PLATFORM_PROJECT_ID and BILLING_ACCOUNT_ID at the top of this script first." >&2
+if [[ -z "$PLATFORM_PROJECT_ID" || -z "$BILLING_ACCOUNT_ID" ]]; then
+  echo "Set PLATFORM_PROJECT_ID and BILLING_ACCOUNT_ID first (see the header of this script)." >&2
   exit 1
 fi
 
