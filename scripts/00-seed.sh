@@ -10,9 +10,9 @@ set -euo pipefail
 
 # ---- EDIT THESE ------------------------------------------------------------
 # Project IDs are GLOBALLY unique across all of GCP. Add your initials/digits.
-PLATFORM_PROJECT_ID="agentplat-platform-CHANGEME"
+PLATFORM_PROJECT_ID="agentplat-platform-ab838"
 # Find yours with:  gcloud billing accounts list
-BILLING_ACCOUNT_ID="XXXXXX-XXXXXX-XXXXXX"
+BILLING_ACCOUNT_ID="01E4AD-B4FAE7-BFBE69"
 # ----------------------------------------------------------------------------
 
 if [[ "$PLATFORM_PROJECT_ID" == *CHANGEME* || "$BILLING_ACCOUNT_ID" == XXXXXX* ]]; then
