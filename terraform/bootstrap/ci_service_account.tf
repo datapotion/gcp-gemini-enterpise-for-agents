@@ -37,8 +37,30 @@ locals {
   }
 }
 
+# Phase-scoped extras: each phase adds only what its stacks need, and says why.
+# These are applied by a HUMAN (bootstrap), never by the pipeline itself:
+# the pipeline must not be the one deciding to raise its own permissions.
+locals {
+  ci_extra_bindings = {
+    # Phase 1: create custom IAM roles in tenant projects (modules/tenant)
+    "team_a|roles/iam.roleAdmin" = {
+      project = google_project.team_a.project_id
+      role    = "roles/iam.roleAdmin"
+    }
+    # Phase 1: create BigQuery datasets/views and set dataset-level IAM
+    "team_a|roles/bigquery.dataOwner" = {
+      project = google_project.team_a.project_id
+      role    = "roles/bigquery.dataOwner"
+    }
+    "platform|roles/bigquery.dataOwner" = {
+      project = var.platform_project_id
+      role    = "roles/bigquery.dataOwner"
+    }
+  }
+}
+
 resource "google_project_iam_member" "ci_roles" {
-  for_each = local.ci_bindings
+  for_each = merge(local.ci_bindings, local.ci_extra_bindings)
 
   project = each.value.project
   role    = each.value.role

@@ -24,3 +24,11 @@ Old names still appear in code and APIs (`vertexai`, `aiplatform.googleapis.com`
 | **Service agent** | Google-owned identity a service uses inside your project (`service-<num>@gcp-sa-…`) | — |
 | **Partial backend config** | `backend "gcs" {}` left empty; bucket/prefix passed at `init` | Parameterised connection string |
 | **Stack** | One Terraform folder with its own state and lifecycle | One deployable dbt project |
+| **IAM binding** | member (who) + role (what) + resource (where) | GRANT role ON object TO user |
+| **Custom role** | Your own role: a hand-picked list of permissions | A DB role with exact grants |
+| **Impersonation** | Getting a short-lived token to act as a service account, instead of a key file | `SET ROLE` / sudo, time-limited |
+| **Service account key** | A long-lived JSON credential file for an SA. Leak risk — avoid | A password in a config file |
+| **Non-authoritative IAM** (`_iam_member`) | Terraform manages only its own grant; ignores others | — |
+| **Authoritative IAM** (`_iam_binding`/`_policy`) | Terraform owns *all* grants for a role/resource; removes others | Full `REVOKE ALL` then re-grant |
+| **Terraform module** | Reusable folder of Terraform called with inputs | A dbt macro / package |
+| **jobUser vs dataViewer** | Run queries (project) vs read tables (dataset) | Warehouse usage vs table SELECT |
