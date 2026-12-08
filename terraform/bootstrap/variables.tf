@@ -30,6 +30,17 @@ variable "budget_amount" {
   default     = 50
 }
 
+variable "github_repo_uri" {
+  description = "HTTPS clone URL of the platform repo, e.g. https://github.com/<owner>/<repo>.git"
+  type        = string
+}
+
+variable "github_connection_name" {
+  description = "Name of the 2nd-gen Cloud Build GitHub connection created in the console (Phase 0b)."
+  type        = string
+  default     = "github"
+}
+
 variable "labels" {
   description = "Labels put on every resource that supports them. Labels flow into the billing export = cost per team later."
   type        = map(string)

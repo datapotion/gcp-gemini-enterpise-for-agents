@@ -1,0 +1,37 @@
+# SERVICE : Cloud Build (build config)
+# LAYER   : Deployment
+# WHY     : Runs when master changes (a PR was merged) and someone approved the build.
+#           For each stack: init -> plan (saved to a file) -> apply THAT saved plan.
+#           Applying the saved plan guarantees we apply exactly what was shown.
+
+steps:
+  - id: terraform-apply
+    name: hashicorp/terraform:${_TF_VERSION}
+    entrypoint: sh
+    args:
+      - -c
+      - |
+        set -e
+        for dir in terraform/stacks/*/; do
+          stack=$$(basename "$$dir")
+          echo "================ STACK: $$stack ================"
+          (
+            cd "$$dir"
+            terraform init -input=false \
+              -backend-config="bucket=${_STATE_BUCKET}" \
+              -backend-config="prefix=stacks/$$stack"
+            terraform plan -input=false -lock-timeout=5m -out=tfplan
+            terraform apply -input=false -lock-timeout=5m tfplan
+          )
+        done
+    env:
+      - TF_VAR_platform_project_id=${_PLATFORM_PROJECT_ID}
+      - TF_VAR_team_a_project_id=${_TEAM_A_PROJECT_ID}
+      - TF_VAR_region=${_REGION}
+
+substitutions:
+  _TF_VERSION: "1.13"
+
+options:
+  logging: CLOUD_LOGGING_ONLY
+  substitution_option: ALLOW_LOOSE

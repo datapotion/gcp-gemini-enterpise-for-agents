@@ -4,3 +4,7 @@ team_a_project_id   = "agentplat-team-a-CHANGEME"   # new, globally unique
 billing_account_id  = "XXXXXX-XXXXXX-XXXXXX"
 region              = "us-central1"
 budget_amount       = 50 # in your billing account's currency
+
+# Phase 0b
+github_repo_uri        = "https://github.com/<owner>/<repo>.git"
+github_connection_name = "github"

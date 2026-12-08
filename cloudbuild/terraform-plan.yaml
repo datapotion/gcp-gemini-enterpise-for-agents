@@ -1,0 +1,47 @@
+# SERVICE : Cloud Build (build config)
+# LAYER   : Deployment
+# WHY     : Runs on every PR. For each folder in terraform/stacks/ (in name order):
+#           init -> validate -> plan. Read-only: nothing in GCP changes.
+#           Reviewers read the plan in the build log before approving the PR.
+#
+# Cloud Build syntax notes:
+#   ${_NAME}  = substitution, filled in by Cloud Build (from the trigger)
+#   $$name    = a normal shell variable ($$ escapes it from Cloud Build)
+
+steps:
+  - id: terraform-plan
+    name: hashicorp/terraform:${_TF_VERSION}
+    entrypoint: sh
+    args:
+      - -c
+      - |
+        set -e
+        for dir in terraform/stacks/*/; do
+          stack=$$(basename "$$dir")
+          echo "================ STACK: $$stack ================"
+          (
+            cd "$$dir"
+            # Partial backend config: same bucket, one state "folder" per stack,
+            # so destroying one stack can never touch another stack's state.
+            terraform init -input=false \
+              -backend-config="bucket=${_STATE_BUCKET}" \
+              -backend-config="prefix=stacks/$$stack"
+            terraform validate
+            terraform plan -input=false -lock-timeout=5m
+          )
+        done
+    env:
+      # TF_VAR_<name> sets Terraform variable <name>. Stacks that don't declare
+      # a variable simply ignore it.
+      - TF_VAR_platform_project_id=${_PLATFORM_PROJECT_ID}
+      - TF_VAR_team_a_project_id=${_TEAM_A_PROJECT_ID}
+      - TF_VAR_region=${_REGION}
+
+substitutions:
+  _TF_VERSION: "1.13"
+
+options:
+  # Required when a build runs as a user-chosen service account:
+  # logs go to Cloud Logging only (no default logs bucket).
+  logging: CLOUD_LOGGING_ONLY
+  substitution_option: ALLOW_LOOSE

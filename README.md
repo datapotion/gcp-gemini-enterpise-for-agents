@@ -9,8 +9,8 @@ Agents are deliberately simple; the platform is the point.
 
 | Phase | Topic | Status |
 |---|---|---|
-| 0 | Bootstrap: projects, state bucket, CI identity, budget | **in progress** — [runbook](docs/phases/phase-0-bootstrap.md) |
-| 0b | Cloud Build pipeline (plan on PR, apply on merge) | |
+| 0 | Bootstrap: projects, state bucket, CI identity, budget | **done** — [runbook](docs/phases/phase-0-bootstrap.md) |
+| 0b | Cloud Build pipeline (plan on PR, apply on merge) | **in progress** — [runbook](docs/phases/phase-0b-cloud-build.md) |
 | 1 | IAM per team | |
 | 2 | Networking | |
 | 3 | VPC Service Controls (written, not enforced — ADR-001) | |
