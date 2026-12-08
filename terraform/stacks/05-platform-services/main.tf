@@ -23,6 +23,7 @@ provider "google" {
 locals {
   platform_services = [
     "artifactregistry.googleapis.com", # container images for Cloud Run / GKE (Phase 5)
+    "cloudtrace.googleapis.com",
   ]
 }
 
