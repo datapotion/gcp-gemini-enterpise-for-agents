@@ -50,7 +50,8 @@ for p in agentplat-platform-ab838 agentplat-team-a-ab838; do
   echo "== $p"; gcloud compute networks list --project=$p --format="table(name,x_gcloud_subnet_mode)"
 done
 ```
-If `default` is listed in a project, delete it (rules first, then the network):
+**Optional.** Nothing in this platform uses it. If `default` is listed and you want it gone, delete it
+(rules first, then the network). If you keep it, always pass `--subnet` when creating VMs here:
 ```bash
 P=<project-id>
 gcloud compute firewall-rules list --project=$P --filter="network~/default$" --format="value(name)" \

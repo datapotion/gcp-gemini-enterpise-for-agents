@@ -73,6 +73,11 @@ locals {
       project = google_project.team_a.project_id
       role    = "roles/compute.securityAdmin"
     }
+    # Phase 3: private DNS zone that points googleapis.com at the restricted VIP
+    "team_a|roles/dns.admin" = {
+      project = google_project.team_a.project_id
+      role    = "roles/dns.admin"
+    }
   }
 }
 

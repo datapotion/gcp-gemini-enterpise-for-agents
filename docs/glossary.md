@@ -41,4 +41,13 @@ Old names still appear in code and APIs (`vertexai`, `aiplatform.googleapis.com`
 | **VPC peering** | Private link between two VPCs. Non-transitive | — |
 | **Shared VPC** | One VPC in a host project used by many service projects. Needs an org | — |
 | **Session stack** | Terraform in `terraform/sessions/`, created/destroyed per practice day | — |
+| **Exfiltration** | Data leaving where it's allowed to be, often by an authorised identity | Someone exporting a table to a personal bucket |
+| **VPC Service Controls (VPC-SC)** | Fence around projects: for listed Google APIs, data can't cross the fence unless a rule allows it | — |
+| **Service perimeter** | One such fence: projects + restricted services + rules | — |
+| **Dry-run perimeter** | Logs what *would* be blocked, blocks nothing. Always first | Running a new DQ rule in warn-only mode |
+| **Ingress / egress rule** | Exception letting a specific identity/API cross into / out of the perimeter | — |
+| **Access level** | Condition on the caller (IP range, device) used in perimeter rules | — |
+| **restricted.googleapis.com** | Google API VIP serving only VPC-SC-supported APIs (199.36.153.4/30) | — |
+| **private.googleapis.com** | Google API VIP serving most APIs (199.36.153.8/30) | — |
+| **Private DNS zone** | DNS answers visible only inside chosen VPCs | — |
 | **jobUser vs dataViewer** | Run queries (project) vs read tables (dataset) | Warehouse usage vs table SELECT |
