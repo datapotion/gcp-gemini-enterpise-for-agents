@@ -12,8 +12,8 @@ Agents are deliberately simple; the platform is the point.
 | 0 | Bootstrap: projects, state bucket, CI identity, budget | **done** — [runbook](docs/phases/phase-0-bootstrap.md) |
 | 0b | Cloud Build pipeline (plan on PR, apply on merge) | **done** — [runbook](docs/phases/phase-0b-cloud-build.md) |
 | 1 | IAM per team | **done** — [runbook](docs/phases/phase-1-iam.md) |
-| 2 | Networking | **in progress** — [runbook](docs/phases/phase-2-network.md) |
-| 3 | VPC Service Controls (written, not enforced — ADR-001) | |
+| 2 | Networking | **done** — [runbook](docs/phases/phase-2-network.md) |
+| 3 | Data perimeter: egress lockdown (enforced) + VPC-SC (designed — ADR-006) | **in progress** — [runbook](docs/phases/phase-3-vpc-sc.md) |
 | 4 | Apigee LLM gateway + Model Armor | |
 | 5 | Runtimes: Agent Runtime vs Cloud Run vs GKE | |
 | 6 | Registries | |
