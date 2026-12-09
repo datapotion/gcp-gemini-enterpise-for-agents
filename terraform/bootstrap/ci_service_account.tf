@@ -56,6 +56,23 @@ locals {
       project = var.platform_project_id
       role    = "roles/bigquery.dataOwner"
     }
+    # Phase 2: VPCs, subnets, peering (networkAdmin) and firewall rules (securityAdmin)
+    "platform|roles/compute.networkAdmin" = {
+      project = var.platform_project_id
+      role    = "roles/compute.networkAdmin"
+    }
+    "team_a|roles/compute.networkAdmin" = {
+      project = google_project.team_a.project_id
+      role    = "roles/compute.networkAdmin"
+    }
+    "platform|roles/compute.securityAdmin" = {
+      project = var.platform_project_id
+      role    = "roles/compute.securityAdmin"
+    }
+    "team_a|roles/compute.securityAdmin" = {
+      project = google_project.team_a.project_id
+      role    = "roles/compute.securityAdmin"
+    }
   }
 }
 

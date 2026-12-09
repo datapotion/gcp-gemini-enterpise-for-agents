@@ -1,0 +1,11 @@
+# SERVICE : Terraform module requirements
+# LAYER   : Reusable building block
+
+terraform {
+  required_providers {
+    google = {
+      source  = "hashicorp/google"
+      version = ">= 6.0, < 8.0"
+    }
+  }
+}

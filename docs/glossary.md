@@ -31,4 +31,14 @@ Old names still appear in code and APIs (`vertexai`, `aiplatform.googleapis.com`
 | **Non-authoritative IAM** (`_iam_member`) | Terraform manages only its own grant; ignores others | — |
 | **Authoritative IAM** (`_iam_binding`/`_policy`) | Terraform owns *all* grants for a role/resource; removes others | Full `REVOKE ALL` then re-grant |
 | **Terraform module** | Reusable folder of Terraform called with inputs | A dbt macro / package |
+| **VPC** | Your private network in GCP (global), with regional subnets | The network Dataproc/Composer runs in |
+| **Subnet / CIDR** | An IP range in one region, e.g. 10.20.0.0/20 = 4,096 addresses | — |
+| **Secondary range** | Extra IP range on a subnet, used by GKE for pods and services | — |
+| **Firewall rule** | Allow/deny traffic by source, port, target tag. Implied: deny ingress, allow egress | DB allow-list |
+| **Private Google Access** | Private-IP-only workloads can call `*.googleapis.com` | — |
+| **Cloud NAT** | Outbound-only internet for private workloads (billed hourly) | NAT gateway for pip install |
+| **IAP TCP forwarding** | SSH through Google after an IAM check; no public IP, no open port 22 | Bastion host, but managed |
+| **VPC peering** | Private link between two VPCs. Non-transitive | — |
+| **Shared VPC** | One VPC in a host project used by many service projects. Needs an org | — |
+| **Session stack** | Terraform in `terraform/sessions/`, created/destroyed per practice day | — |
 | **jobUser vs dataViewer** | Run queries (project) vs read tables (dataset) | Warehouse usage vs table SELECT |
