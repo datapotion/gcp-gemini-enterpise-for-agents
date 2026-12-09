@@ -21,7 +21,7 @@ locals {
   }
 
   # Only changes to infrastructure code start a build — doc edits don't.
-  ci_included_files = ["terraform/stacks/**", "cloudbuild/**"]
+  ci_included_files = ["terraform/stacks/**", "terraform/modules/**", "cloudbuild/**"]
 }
 
 # Links ONE GitHub repo (through the connection) into Cloud Build.
