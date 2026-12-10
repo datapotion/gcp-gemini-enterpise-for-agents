@@ -14,7 +14,7 @@ Agents are deliberately simple; the platform is the point.
 | 1 | IAM per team | **done** — [runbook](docs/phases/phase-1-iam.md) |
 | 2 | Networking | **done** — [runbook](docs/phases/phase-2-network.md) |
 | 3 | Data perimeter: egress lockdown (enforced) + VPC-SC (designed — ADR-006) | **done** — [runbook](docs/phases/phase-3-vpc-sc.md) |
-| 4 | Apigee LLM gateway + Model Armor | **in progress** — [runbook](docs/phases/phase-4-gateway.md) |
+| 4 | Apigee LLM gateway + Model Armor | **done** (optional: rev 3 with built-in AI policies) — [runbook](docs/phases/phase-4-gateway.md) |
 | 5 | Runtimes: Agent Runtime vs Cloud Run vs GKE | |
 | 6 | Registries | |
 | 7 | Evaluation gate | |

@@ -61,4 +61,7 @@ Old names still appear in code and APIs (`vertexai`, `aiplatform.googleapis.com`
 | **Fail closed** | If the safety check can't run, block — don't let the request through unchecked | — |
 | **Private Service Connect (PSC)** | A private IP in YOUR VPC that leads to one service in another project | Private endpoint |
 | **Proxy revision** | Each import creates a new numbered version; deploy one, roll back to another | Versioned deployment |
+| **Built-in AI policies (Apigee)** | SanitizeUserPrompt / SanitizeModelResponse (Model Armor), PromptTokenLimit, LLMTokenQuota: LLM-gateway features as config, no code | — |
+| **PostClientFlow** | Apigee flow that runs after the response is sent, whatever the outcome; used for logging and billing records | Audit write after commit |
+| **Thinking tokens** | Tokens a reasoning model spends before answering; billed as output, often far more than the visible answer | Hidden intermediate spill |
 | **jobUser vs dataViewer** | Run queries (project) vs read tables (dataset) | Warehouse usage vs table SELECT |
