@@ -1,0 +1,22 @@
+<ServiceCallout name="SC-ModelArmorResponse" continueOnError="true">
+  <Request variable="armorRespRequest">
+    <Set>
+      <Verb>POST</Verb>
+      <Headers>
+        <Header name="Content-Type">application/json</Header>
+      </Headers>
+      <Payload contentType="application/json">{armorResp.body}</Payload>
+    </Set>
+  </Request>
+  <Response>armorRespResult</Response>
+  <HTTPTargetConnection>
+    <Authentication>
+      <GoogleAccessToken>
+        <Scopes>
+          <Scope>https://www.googleapis.com/auth/cloud-platform</Scope>
+        </Scopes>
+      </GoogleAccessToken>
+    </Authentication>
+    <URL>https://modelarmor.{propertyset.gateway.region}.rep.googleapis.com/v1/projects/{propertyset.gateway.project}/locations/{propertyset.gateway.region}/templates/{propertyset.gateway.armor_template}:sanitizeModelResponse</URL>
+  </HTTPTargetConnection>
+</ServiceCallout>

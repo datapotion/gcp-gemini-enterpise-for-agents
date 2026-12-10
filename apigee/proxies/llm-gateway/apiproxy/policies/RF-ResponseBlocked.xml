@@ -1,0 +1,11 @@
+<!-- Unsafe response: stop here with 502. -->
+<RaiseFault name="RF-ResponseBlocked">
+  <FaultResponse>
+    <Set>
+      <StatusCode>502</StatusCode>
+      <ReasonPhrase>Bad Gateway</ReasonPhrase>
+      <Payload contentType="application/json" variablePrefix="@" variableSuffix="#">{"error":"response_blocked","message":"Response withheld by platform guardrail","filters":"@armorResp.filters#"}</Payload>
+    </Set>
+  </FaultResponse>
+  <IgnoreUnresolvedVariables>true</IgnoreUnresolvedVariables>
+</RaiseFault>
