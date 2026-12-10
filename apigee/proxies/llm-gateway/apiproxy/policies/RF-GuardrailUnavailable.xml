@@ -1,0 +1,12 @@
+<!-- Model Armor errored or timed out: FAIL CLOSED with 503. A gateway that silently skips
+     its guardrail when the guardrail is down is not a guardrail. -->
+<RaiseFault name="RF-GuardrailUnavailable">
+  <FaultResponse>
+    <Set>
+      <StatusCode>503</StatusCode>
+      <ReasonPhrase>Service Unavailable</ReasonPhrase>
+      <Payload contentType="application/json" variablePrefix="@" variableSuffix="#">{"error":"guardrail_unavailable","message":"Safety check failed; request not forwarded","detail":"@armor.errorDetail#"}</Payload>
+    </Set>
+  </FaultResponse>
+  <IgnoreUnresolvedVariables>true</IgnoreUnresolvedVariables>
+</RaiseFault>

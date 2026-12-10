@@ -78,6 +78,15 @@ locals {
       project = google_project.team_a.project_id
       role    = "roles/dns.admin"
     }
+    # Phase 4: Apigee org/instance/environments, Model Armor templates
+    "platform|roles/apigee.admin" = {
+      project = var.platform_project_id
+      role    = "roles/apigee.admin"
+    }
+    "platform|roles/modelarmor.admin" = {
+      project = var.platform_project_id
+      role    = "roles/modelarmor.admin"
+    }
   }
 }
 

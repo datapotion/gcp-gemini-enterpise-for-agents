@@ -1,0 +1,11 @@
+<!-- Only POST /v1/llm/generate exists. Everything else: 404 (no backend call). -->
+<RaiseFault name="RF-NotFound">
+  <FaultResponse>
+    <Set>
+      <StatusCode>404</StatusCode>
+      <ReasonPhrase>Not Found</ReasonPhrase>
+      <Payload contentType="application/json" variablePrefix="@" variableSuffix="#">{"error":"not_found","message":"Use POST /v1/llm/generate"}</Payload>
+    </Set>
+  </FaultResponse>
+  <IgnoreUnresolvedVariables>true</IgnoreUnresolvedVariables>
+</RaiseFault>

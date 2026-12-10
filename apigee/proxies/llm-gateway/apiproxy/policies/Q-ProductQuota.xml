@@ -1,0 +1,11 @@
+<!-- Requests per app, with the limit read from the app's API PRODUCT (set in
+     scripts/apigee-onboard-team.sh). The numbers below are only fallbacks.
+     Counting tokens instead of requests is a Phase 8 upgrade (ADR-007). -->
+<Quota name="Q-ProductQuota">
+  <Identifier ref="client_id"/>
+  <Allow count="5" countRef="verifyapikey.VA-VerifyKey.apiproduct.developer.quota.limit"/>
+  <Interval ref="verifyapikey.VA-VerifyKey.apiproduct.developer.quota.interval">1</Interval>
+  <TimeUnit ref="verifyapikey.VA-VerifyKey.apiproduct.developer.quota.timeunit">minute</TimeUnit>
+  <Distributed>true</Distributed>
+  <Synchronous>true</Synchronous>
+</Quota>

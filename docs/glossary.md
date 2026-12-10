@@ -50,4 +50,15 @@ Old names still appear in code and APIs (`vertexai`, `aiplatform.googleapis.com`
 | **restricted.googleapis.com** | Google API VIP serving only VPC-SC-supported APIs (199.36.153.4/30) | — |
 | **private.googleapis.com** | Google API VIP serving most APIs (199.36.153.8/30) | — |
 | **Private DNS zone** | DNS answers visible only inside chosen VPCs | — |
+| **Apigee** | Managed API gateway: every call passes its checks (key, quota, safety) before the backend | Governed data-access layer |
+| **LLM gateway** | Apigee (or similar) in front of model APIs: per-team keys, token limits, guardrails, routing | — |
+| **Northbound / southbound** | Client → gateway / gateway → backend | — |
+| **Apigee org / instance / environment / envgroup** | Account / running servers in a region / deployment stage / hostname that routes to environments | — |
+| **API proxy, policy, flow** | Front-door config / one step / ordered list of steps | — |
+| **API product** | A *plan*: which APIs, environments, quota, custom attributes | A data access tier |
+| **Developer / app / API key** | The consumer team / its application / the credential the app sends | Subscriber / client / token |
+| **Model Armor** | Google service that scans prompts and responses (injection, jailbreak, harm, sensitive data, bad URLs) | DQ rules on text |
+| **Fail closed** | If the safety check can't run, block — don't let the request through unchecked | — |
+| **Private Service Connect (PSC)** | A private IP in YOUR VPC that leads to one service in another project | Private endpoint |
+| **Proxy revision** | Each import creates a new numbered version; deploy one, roll back to another | Versioned deployment |
 | **jobUser vs dataViewer** | Run queries (project) vs read tables (dataset) | Warehouse usage vs table SELECT |

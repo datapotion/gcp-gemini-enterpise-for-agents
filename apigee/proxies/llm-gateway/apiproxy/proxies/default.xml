@@ -1,0 +1,75 @@
+<!--
+  SERVICE : Apigee ProxyEndpoint (the "front door" side: client → Apigee)
+  LAYER   : Gateway
+  WHY     : The order things happen to every request. Read top to bottom:
+
+    PreFlow (every request)       1. VA-VerifyKey   → whose key? (which app → which API product)
+                                  2. Q-ProductQuota → under the product's request quota? else 429
+    Flow "generate"               3. JS-PrepareRequest   → pull the user's text out, pick the model
+      POST /v1/llm/generate       4. SC-ModelArmorPrompt → ask Model Armor about the prompt
+                                  5. JS-ReadArmorVerdict → MATCH_FOUND? which filters?
+                                  6. RF-GuardrailUnavailable → Model Armor down = BLOCK (fail closed)
+                                  7. RF-PromptBlocked        → unsafe prompt = 400, never reaches Gemini
+    Flow "not-found"              anything else → 404
+    then → RouteRule → TargetEndpoint "gemini" (targets/gemini.xml)
+-->
+<ProxyEndpoint name="default">
+  <PreFlow name="PreFlow">
+    <Request>
+      <Step>
+        <Name>VA-VerifyKey</Name>
+      </Step>
+      <Step>
+        <Name>Q-ProductQuota</Name>
+      </Step>
+    </Request>
+    <Response/>
+  </PreFlow>
+
+  <Flows>
+    <Flow name="generate">
+      <Condition>(proxy.pathsuffix MatchesPath "/generate") and (request.verb = "POST")</Condition>
+      <Request>
+        <Step>
+          <Name>JS-PrepareRequest</Name>
+        </Step>
+        <Step>
+          <Name>SC-ModelArmorPrompt</Name>
+        </Step>
+        <Step>
+          <Name>JS-ReadArmorVerdict</Name>
+        </Step>
+        <Step>
+          <Name>RF-GuardrailUnavailable</Name>
+          <Condition>armor.error = "true"</Condition>
+        </Step>
+        <Step>
+          <Name>RF-PromptBlocked</Name>
+          <Condition>armor.matchState = "MATCH_FOUND"</Condition>
+        </Step>
+      </Request>
+      <Response/>
+    </Flow>
+    <Flow name="not-found">
+      <Request>
+        <Step>
+          <Name>RF-NotFound</Name>
+        </Step>
+      </Request>
+      <Response/>
+    </Flow>
+  </Flows>
+
+  <PostFlow name="PostFlow">
+    <Request/>
+    <Response/>
+  </PostFlow>
+
+  <HTTPProxyConnection>
+    <BasePath>/v1/llm</BasePath>
+  </HTTPProxyConnection>
+
+  <RouteRule name="gemini">
+    <TargetEndpoint>gemini</TargetEndpoint>
+  </RouteRule>
+</ProxyEndpoint>

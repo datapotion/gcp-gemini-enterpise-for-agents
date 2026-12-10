@@ -1,0 +1,39 @@
+<!--
+  SERVICE : Apigee TargetEndpoint (the backend side: Apigee → Gemini)
+  LAYER   : Gateway
+  WHY     : Apigee calls Gemini AS sa-apigee-runtime (GoogleAccessToken = Apigee fetches an
+            OAuth token for the service account the proxy is deployed with). The tenant's API
+            key is stripped first — the backend never sees tenant credentials.
+            On the way back, JS-ReadUsage copies token counts into response headers.
+-->
+<TargetEndpoint name="gemini">
+  <PreFlow name="PreFlow">
+    <Request>
+      <Step>
+        <Name>AM-SetGeminiTarget</Name>
+      </Step>
+    </Request>
+    <Response/>
+  </PreFlow>
+
+  <PostFlow name="PostFlow">
+    <Request/>
+    <Response>
+      <Step>
+        <Name>JS-ReadUsage</Name>
+      </Step>
+    </Response>
+  </PostFlow>
+
+  <HTTPTargetConnection>
+    <Authentication>
+      <GoogleAccessToken>
+        <Scopes>
+          <Scope>https://www.googleapis.com/auth/cloud-platform</Scope>
+        </Scopes>
+      </GoogleAccessToken>
+    </Authentication>
+    <!-- Replaced per request by AM-SetGeminiTarget (target.url), so the model can vary. -->
+    <URL>https://aiplatform.googleapis.com</URL>
+  </HTTPTargetConnection>
+</TargetEndpoint>

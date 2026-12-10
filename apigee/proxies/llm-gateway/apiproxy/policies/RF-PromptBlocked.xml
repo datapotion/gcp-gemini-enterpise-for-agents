@@ -1,0 +1,12 @@
+<!-- Unsafe prompt: stop here with 400. Gemini is never called, so no tokens are spent.
+     variablePrefix/Suffix "@...#" lets us write JSON braces literally. -->
+<RaiseFault name="RF-PromptBlocked">
+  <FaultResponse>
+    <Set>
+      <StatusCode>400</StatusCode>
+      <ReasonPhrase>Bad Request</ReasonPhrase>
+      <Payload contentType="application/json" variablePrefix="@" variableSuffix="#">{"error":"prompt_blocked","message":"Blocked by platform guardrail (Model Armor)","filters":"@armor.filters#"}</Payload>
+    </Set>
+  </FaultResponse>
+  <IgnoreUnresolvedVariables>true</IgnoreUnresolvedVariables>
+</RaiseFault>

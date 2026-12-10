@@ -1,0 +1,6 @@
+<!-- Who is calling? Looks up the key → app → developer → API product(s).
+     Missing/unknown key = 401. Afterwards, variables like client_id, developer.app.name and
+     verifyapikey.VA-VerifyKey.apiproduct.<attribute> are available to later steps. -->
+<VerifyAPIKey name="VA-VerifyKey">
+  <APIKey ref="request.header.x-api-key"/>
+</VerifyAPIKey>

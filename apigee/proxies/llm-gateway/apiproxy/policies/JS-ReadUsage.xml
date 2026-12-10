@@ -1,0 +1,4 @@
+<!-- Runs resources/jsc/read-usage.js: token counts + model + calling app into response headers. -->
+<Javascript name="JS-ReadUsage" timeLimit="200">
+  <ResourceURL>jsc://read-usage.js</ResourceURL>
+</Javascript>
