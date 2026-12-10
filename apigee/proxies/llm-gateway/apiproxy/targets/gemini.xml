@@ -20,6 +20,25 @@
     <Request/>
     <Response>
       <Step>
+        <Name>JS-PrepareResponseCheck</Name>
+      </Step>
+      <Step>
+        <Name>SC-ModelArmorResponse</Name>
+        <Condition>(armorResp.hasText = "true")</Condition>
+      </Step>
+      <Step>
+        <Name>JS-ReadResponseVerdict</Name>
+        <Condition>(armorResp.hasText = "true")</Condition>
+      </Step>
+      <Step>
+        <Name>RF-GuardrailUnavailable</Name>
+        <Condition>(armorResp.error  = "true")</Condition>
+      </Step>
+      <Step>
+        <Name>RF-ResponseBlocked</Name>
+        <Condition>(armorResp.matchState = "MATCH_FOUND")</Condition>
+      </Step>
+      <Step>
         <Name>JS-ReadUsage</Name>
       </Step>
     </Response>

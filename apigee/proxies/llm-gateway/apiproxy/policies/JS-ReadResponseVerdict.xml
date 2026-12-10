@@ -1,0 +1,4 @@
+<!-- Runs resources/jsc/read-response-verdict.js: -->
+<Javascript name="JS-ReadResponseVerdict" timeLimit="200">
+  <ResourceURL>jsc://read-response-verdict.js</ResourceURL>
+</Javascript>

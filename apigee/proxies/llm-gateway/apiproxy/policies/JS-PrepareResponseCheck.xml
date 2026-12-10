@@ -1,0 +1,4 @@
+<!-- Runs resources/jsc/prepare-response.js: Pull the answer text out of Gemini's response and wrap it for Model Armor. -->
+<Javascript name="JS-PrepareResponseCheck" timeLimit="200">
+  <ResourceURL>jsc://prepare-response.js</ResourceURL>
+</Javascript>

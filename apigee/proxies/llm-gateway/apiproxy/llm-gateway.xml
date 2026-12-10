@@ -19,6 +19,10 @@
     <Policy>RF-NotFound</Policy>
     <Policy>AM-SetGeminiTarget</Policy>
     <Policy>JS-ReadUsage</Policy>
+    <Policy>JS-PrepareResponseCheck</Policy>
+    <Policy>SC-ModelArmorResponse</Policy>
+    <Policy>JS-ReadResponseVerdict</Policy>
+    <Policy>RF-ResponseBlocked</Policy>
   </Policies>
   <ProxyEndpoints>
     <ProxyEndpoint>default</ProxyEndpoint>
@@ -31,5 +35,7 @@
     <Resource>jsc://read-armor-verdict.js</Resource>
     <Resource>jsc://read-usage.js</Resource>
     <Resource>properties://gateway.properties</Resource>
+    <Resource>jsc://prepare-response.js</Resource>
+    <Resource>jsc://read-response-verdict.js</Resource>
   </Resources>
 </APIProxy>
