@@ -1,0 +1,4 @@
+<!-- Runs resources/jsc/read-armor-verdict.js: sets armor.matchState, armor.filters, armor.error. -->
+<Javascript name="JS-ReadArmorVerdict" timeLimit="200">
+  <ResourceURL>jsc://read-armor-verdict.js</ResourceURL>
+</Javascript>

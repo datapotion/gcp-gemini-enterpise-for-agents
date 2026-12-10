@@ -1,0 +1,35 @@
+<!--
+  SERVICE : Apigee API proxy bundle (root descriptor)
+  LAYER   : Gateway
+  WHY     : Lists every piece of the "llm-gateway" proxy. Deployed with scripts/apigee-deploy-proxy.sh.
+            Reading order: proxies/default.xml (front door) → targets/gemini.xml (backend) → policies/.
+-->
+<APIProxy name="llm-gateway">
+  <DisplayName>llm-gateway</DisplayName>
+  <Description>Platform LLM gateway: API key, product quota, Model Armor prompt check, Gemini</Description>
+  <BasePaths>/v1/llm</BasePaths>
+  <Policies>
+    <Policy>VA-VerifyKey</Policy>
+    <Policy>Q-ProductQuota</Policy>
+    <Policy>JS-PrepareRequest</Policy>
+    <Policy>SC-ModelArmorPrompt</Policy>
+    <Policy>JS-ReadArmorVerdict</Policy>
+    <Policy>RF-PromptBlocked</Policy>
+    <Policy>RF-GuardrailUnavailable</Policy>
+    <Policy>RF-NotFound</Policy>
+    <Policy>AM-SetGeminiTarget</Policy>
+    <Policy>JS-ReadUsage</Policy>
+  </Policies>
+  <ProxyEndpoints>
+    <ProxyEndpoint>default</ProxyEndpoint>
+  </ProxyEndpoints>
+  <TargetEndpoints>
+    <TargetEndpoint>gemini</TargetEndpoint>
+  </TargetEndpoints>
+  <Resources>
+    <Resource>jsc://prepare-request.js</Resource>
+    <Resource>jsc://read-armor-verdict.js</Resource>
+    <Resource>jsc://read-usage.js</Resource>
+    <Resource>properties://gateway.properties</Resource>
+  </Resources>
+</APIProxy>

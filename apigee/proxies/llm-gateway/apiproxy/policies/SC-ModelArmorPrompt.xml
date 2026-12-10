@@ -1,0 +1,25 @@
+<!-- Calls Model Armor's sanitizeUserPrompt with the template from 40-gateway/model_armor.tf.
+     continueOnError="true": if Model Armor fails, JS-ReadArmorVerdict sets armor.error and the
+     flow BLOCKS the request (fail closed) rather than letting an unchecked prompt through. -->
+<ServiceCallout name="SC-ModelArmorPrompt" continueOnError="true">
+  <Request variable="armorRequest">
+    <Set>
+      <Verb>POST</Verb>
+      <Headers>
+        <Header name="Content-Type">application/json</Header>
+      </Headers>
+      <Payload contentType="application/json">{armor.body}</Payload>
+    </Set>
+  </Request>
+  <Response>armorResponse</Response>
+  <HTTPTargetConnection>
+    <Authentication>
+      <GoogleAccessToken>
+        <Scopes>
+          <Scope>https://www.googleapis.com/auth/cloud-platform</Scope>
+        </Scopes>
+      </GoogleAccessToken>
+    </Authentication>
+    <URL>https://modelarmor.{propertyset.gateway.region}.rep.googleapis.com/v1/projects/{propertyset.gateway.project}/locations/{propertyset.gateway.region}/templates/{propertyset.gateway.armor_template}:sanitizeUserPrompt</URL>
+  </HTTPTargetConnection>
+</ServiceCallout>

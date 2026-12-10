@@ -1,0 +1,5 @@
+<!-- Runs resources/jsc/prepare-request.js: extracts the user's text for Model Armor
+     and picks the model from the API product (attribute "model") or the default. -->
+<Javascript name="JS-PrepareRequest" timeLimit="200">
+  <ResourceURL>jsc://prepare-request.js</ResourceURL>
+</Javascript>

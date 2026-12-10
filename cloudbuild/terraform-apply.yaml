@@ -32,6 +32,10 @@ steps:
 substitutions:
   _TF_VERSION: "1.13"
 
+# Default build timeout is 10 minutes. Creating the Apigee instance (Phase 4) alone
+# takes 30-90 minutes, so allow up to 2.5 hours.
+timeout: 9000s
+
 options:
   logging: CLOUD_LOGGING_ONLY
   substitution_option: ALLOW_LOOSE
