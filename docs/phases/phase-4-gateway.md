@@ -36,7 +36,7 @@ terraform apply && cd ../..
 ```
 
 **2. PR → plan → merge → approve — then wait (30–90 min)**
-- `40-gateway`: **`Plan: 17 to add`** (3 APIs, runtime SA + 2 roles + token-creator grant, Model Armor
+- `40-gateway`: **`Plan: 16 to add`** (3 APIs, runtime SA + 2 roles + token-creator grant, Model Armor
   template, Apigee org/instance/env/envgroup + 2 attachments, PSC address + endpoint).
 - After approval the apply build runs long: the Apigee **instance** is the slow part. The build
   timeout is now 2.5 h. Watch progress in the build log; go do something else.
