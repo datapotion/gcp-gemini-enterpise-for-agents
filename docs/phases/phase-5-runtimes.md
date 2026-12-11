@@ -41,8 +41,8 @@ POST /v1/llm/generate           KEPT Gemini format, key as x-api-key (Phase 4 ca
 | File | New / changed | What it does |
 |---|---|---|
 | `policies/EV-BearerKey.xml` | new | Pulls the key out of `Authorization: Bearer <key>` |
-| `policies/AM-ResolveClientKey.xml` | new | Bearer key if present, else `x-api-key` → `client.apikey` |
-| `policies/VA-VerifyKey.xml` | changed | Reads `client.apikey` instead of the header directly |
+| `policies/AM-ResolveClientKey.xml` | new | Bearer key if present, else `x-api-key` → `caller.apikey` |
+| `policies/VA-VerifyKey.xml` | changed | Reads `caller.apikey` instead of the header directly |
 | `resources/jsc/prepare-chat-request.js` + `JS-PrepareChatRequest` | new | User text from `messages[]`; **overwrites `model`** with the product's model |
 | `policies/RF-StreamingNotSupported.xml` | new | `stream: true` → 400 (the response check needs the whole answer) |
 | `policies/AM-SetOpenAITarget.xml` | new | Agent Platform's Chat Completions endpoint; strips both key headers |
@@ -107,3 +107,6 @@ The quota is still 5 requests/minute: run `sleep 60` between groups.
 - Errors use our own JSON shape (`{"error":"prompt_blocked",...}`), not OpenAI's
   `{"error":{"message":...}}`. LiteLLM still raises an error with the body; worth aligning later.
 - The VM's Debian image has no `jq` and no internet to install it: read bodies with `head`/`cat`.
+- **Reserved variable prefixes.** First deploy failed with `Variable client is immutable from
+  ExtractVariables` (500): `client.*` is Apigee's own read-only namespace (`client.ip`, …), like
+  `request.*`, `response.*`, `system.*`, `proxy.*`. Our own variables use `caller.*`, `llm.*`, `armor.*`.

@@ -1,10 +1,10 @@
 <!-- OpenAI-style clients (LiteLLM, the OpenAI SDKs) send their key as "Authorization: Bearer <key>".
-     Pull the key out into client.bearer. Missing header = variable stays empty (no error). -->
+     Pull the key out into caller.bearer (not "client": that prefix is reserved by Apigee, e.g. client.ip). Missing header = variable stays empty (no error). -->
 <ExtractVariables name="EV-BearerKey">
   <Source>request</Source>
   <Header name="Authorization">
     <Pattern ignoreCase="true">Bearer {bearer}</Pattern>
   </Header>
-  <VariablePrefix>client</VariablePrefix>
+  <VariablePrefix>caller</VariablePrefix>
   <IgnoreUnresolvedVariables>true</IgnoreUnresolvedVariables>
 </ExtractVariables>

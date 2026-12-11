@@ -3,5 +3,5 @@
      verifyapikey.VA-VerifyKey.apiproduct.<attribute> are available to later steps.
      The key comes from AM-ResolveClientKey (Bearer token or x-api-key header). -->
 <VerifyAPIKey name="VA-VerifyKey">
-  <APIKey ref="client.apikey"/>
+  <APIKey ref="caller.apikey"/>
 </VerifyAPIKey>

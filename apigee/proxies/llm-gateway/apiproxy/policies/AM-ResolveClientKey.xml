@@ -2,8 +2,8 @@
      Bearer token (OpenAI-compatible clients) first, else the x-api-key header (original /generate). -->
 <AssignMessage name="AM-ResolveClientKey">
   <AssignVariable>
-    <Name>client.apikey</Name>
-    <Template>{firstnonnull(client.bearer,request.header.x-api-key)}</Template>
+    <Name>caller.apikey</Name>
+    <Template>{firstnonnull(caller.bearer,request.header.x-api-key)}</Template>
   </AssignVariable>
   <IgnoreUnresolvedVariables>true</IgnoreUnresolvedVariables>
 </AssignMessage>
