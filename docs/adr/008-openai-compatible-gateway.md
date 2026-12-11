@@ -1,0 +1,36 @@
+# ADR-008: The LLM gateway exposes an OpenAI-compatible API
+
+**Status:** Accepted — 2026-12-11
+
+## Context
+Phase 4's gateway has its own API (`POST /v1/llm/generate`, key in `x-api-key`). No standard client
+knows that shape, so each agent would need a custom model adapter (~40 lines tied to ADK internals,
+no streaming, copied into every agent, or published as an internal SDK).
+
+## Decision
+- Add `POST /v1/llm/chat/completions` in the **OpenAI Chat Completions** format, with the key as
+  `Authorization: Bearer <key>`. Agents use ADK's `LiteLlm` (or any OpenAI-compatible client) with
+  only `api_base` and `api_key` set.
+- Backend: Agent Platform's own OpenAI-compatible endpoint
+  (`/v1/projects/<p>/locations/global/endpoints/openapi/chat/completions`, model `google/<id>`).
+- The same key check, quota, Model Armor prompt/response checks and usage headers apply to both
+  APIs; one variable (`llm.api`) selects extraction and backend URL.
+- The gateway **overwrites the request's `model`** with the API product's model.
+- `/generate` stays, so existing callers don't break.
+- Streaming is refused (400) while the response guardrail needs the complete answer.
+
+## Consequences
+- Zero gateway-specific code in agents; framework choice stays free.
+- Multi-provider later (e.g. Gemma on GKE, Phase 5c) is a gateway routing change, not an agent change.
+- The proxy now carries two request formats: more extraction code to maintain (two JS paths).
+- A blocked response is a 502, which OpenAI clients retry (re-generating and re-billing). To revisit:
+  `200` + `finish_reason: "content_filter"`, OpenAI's own convention.
+- Error bodies are not yet in OpenAI's error shape.
+
+## Alternatives considered
+- **Custom ADK model adapter per agent** (subclass `BaseLlm`): no gateway change, but knowledge of the
+  gateway spreads into every agent, breaks with ADK upgrades, and needs streaming written by hand.
+- **Shared internal client library**: common in large enterprises; still a library every team must
+  upgrade, and tied to one language.
+- **Gemini-native pass-through** (the gateway mimics `…/models/{model}:generateContent`, agents set the
+  SDK's base URL): transparent for Gemini SDKs, but Gemini-only; weaker multi-provider story.
