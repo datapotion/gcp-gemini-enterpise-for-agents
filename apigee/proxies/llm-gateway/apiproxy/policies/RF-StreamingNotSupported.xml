@@ -1,0 +1,12 @@
+<!-- The response guardrail needs the COMPLETE answer, so streamed responses are refused for now.
+     Streaming with guardrails needs chunk-by-chunk checks: a later design decision. -->
+<RaiseFault name="RF-StreamingNotSupported">
+  <FaultResponse>
+    <Set>
+      <StatusCode>400</StatusCode>
+      <ReasonPhrase>Bad Request</ReasonPhrase>
+      <Payload contentType="application/json" variablePrefix="@" variableSuffix="#">{"error":"streaming_not_supported","message":"Send stream=false: the gateway checks complete responses"}</Payload>
+    </Set>
+  </FaultResponse>
+  <IgnoreUnresolvedVariables>true</IgnoreUnresolvedVariables>
+</RaiseFault>

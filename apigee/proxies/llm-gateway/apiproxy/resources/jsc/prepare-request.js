@@ -1,9 +1,10 @@
 // SERVICE : Apigee JavaScript policy (runs inside the gateway; ES5 / Rhino — no arrow functions)
 // LAYER   : Gateway
-// WHY     : Reads the Gemini-format request body, collects the USER's text (what Model Armor
-//           must check), and decides which model to call:
+// WHY     : Gemini-native route (/generate). Reads the Gemini-format request body, collects the
+//           USER's text (what Model Armor must check), and decides which model to call:
 //             1. the API product's custom attribute "model" (set per product / plan), else
 //             2. the gateway default from gateway.properties.
+//           The OpenAI-format twin is prepare-chat-request.js.
 
 var body = {};
 try {
@@ -25,6 +26,7 @@ var texts = [];
 });
 
 var prompt = texts.join("\n");
+context.setVariable("llm.api", "gemini");
 context.setVariable("llm.userPrompt", prompt);
 context.setVariable("armor.body", JSON.stringify({ userPromptData: { text: prompt } }));
 

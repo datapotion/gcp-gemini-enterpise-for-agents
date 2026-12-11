@@ -6,18 +6,23 @@
 -->
 <APIProxy name="llm-gateway">
   <DisplayName>llm-gateway</DisplayName>
-  <Description>Platform LLM gateway: API key, product quota, Model Armor prompt check, Gemini</Description>
+  <Description>Platform LLM gateway: OpenAI-compatible + Gemini-native APIs, API key, product quota, Model Armor on prompts and responses</Description>
   <BasePaths>/v1/llm</BasePaths>
   <Policies>
+    <Policy>EV-BearerKey</Policy>
+    <Policy>AM-ResolveClientKey</Policy>
     <Policy>VA-VerifyKey</Policy>
     <Policy>Q-ProductQuota</Policy>
     <Policy>JS-PrepareRequest</Policy>
+    <Policy>JS-PrepareChatRequest</Policy>
+    <Policy>RF-StreamingNotSupported</Policy>
     <Policy>SC-ModelArmorPrompt</Policy>
     <Policy>JS-ReadArmorVerdict</Policy>
     <Policy>RF-PromptBlocked</Policy>
     <Policy>RF-GuardrailUnavailable</Policy>
     <Policy>RF-NotFound</Policy>
     <Policy>AM-SetGeminiTarget</Policy>
+    <Policy>AM-SetOpenAITarget</Policy>
     <Policy>JS-ReadUsage</Policy>
     <Policy>JS-PrepareResponseCheck</Policy>
     <Policy>SC-ModelArmorResponse</Policy>
@@ -32,6 +37,7 @@
   </TargetEndpoints>
   <Resources>
     <Resource>jsc://prepare-request.js</Resource>
+    <Resource>jsc://prepare-chat-request.js</Resource>
     <Resource>jsc://read-armor-verdict.js</Resource>
     <Resource>jsc://read-usage.js</Resource>
     <Resource>properties://gateway.properties</Resource>

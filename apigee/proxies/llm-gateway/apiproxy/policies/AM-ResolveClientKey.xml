@@ -1,0 +1,9 @@
+<!-- One key variable for VA-VerifyKey, whichever way the client sent it:
+     Bearer token (OpenAI-compatible clients) first, else the x-api-key header (original /generate). -->
+<AssignMessage name="AM-ResolveClientKey">
+  <AssignVariable>
+    <Name>caller.apikey</Name>
+    <Template>{firstnonnull(caller.bearer,request.header.x-api-key)}</Template>
+  </AssignVariable>
+  <IgnoreUnresolvedVariables>true</IgnoreUnresolvedVariables>
+</AssignMessage>

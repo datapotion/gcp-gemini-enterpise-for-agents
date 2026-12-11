@@ -1,0 +1,6 @@
+<!-- Runs resources/jsc/prepare-chat-request.js: the OpenAI-format twin of JS-PrepareRequest.
+     Extracts the user's text for Model Armor, and overwrites the body's "model" with the one the
+     API product allows: the gateway, not the client, decides the model. -->
+<Javascript name="JS-PrepareChatRequest" timeLimit="200">
+  <ResourceURL>jsc://prepare-chat-request.js</ResourceURL>
+</Javascript>

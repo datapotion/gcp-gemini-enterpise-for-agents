@@ -4,6 +4,9 @@
   WHY     : Apigee calls Gemini AS sa-apigee-runtime (GoogleAccessToken = Apigee fetches an
             OAuth token for the service account the proxy is deployed with). The tenant's API
             key is stripped first — the backend never sees tenant credentials.
+            The URL depends on the API the client used (llm.api): Gemini generateContent, or
+            Agent Platform's OpenAI-compatible Chat Completions endpoint. Same identity, same
+            response guardrail, same usage headers for both.
             On the way back, JS-ReadUsage copies token counts into response headers.
 -->
 <TargetEndpoint name="gemini">
@@ -11,6 +14,11 @@
     <Request>
       <Step>
         <Name>AM-SetGeminiTarget</Name>
+        <Condition>llm.api = "gemini"</Condition>
+      </Step>
+      <Step>
+        <Name>AM-SetOpenAITarget</Name>
+        <Condition>llm.api = "openai"</Condition>
       </Step>
     </Request>
     <Response/>
@@ -52,7 +60,7 @@
         </Scopes>
       </GoogleAccessToken>
     </Authentication>
-    <!-- Replaced per request by AM-SetGeminiTarget (target.url), so the model can vary. -->
+    <!-- Replaced per request by AM-SetGeminiTarget / AM-SetOpenAITarget (target.url). -->
     <URL>https://aiplatform.googleapis.com</URL>
   </HTTPTargetConnection>
 </TargetEndpoint>

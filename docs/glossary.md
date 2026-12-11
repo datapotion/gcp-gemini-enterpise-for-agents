@@ -64,4 +64,8 @@ Old names still appear in code and APIs (`vertexai`, `aiplatform.googleapis.com`
 | **Built-in AI policies (Apigee)** | SanitizeUserPrompt / SanitizeModelResponse (Model Armor), PromptTokenLimit, LLMTokenQuota: LLM-gateway features as config, no code | — |
 | **PostClientFlow** | Apigee flow that runs after the response is sent, whatever the outcome; used for logging and billing records | Audit write after commit |
 | **Thinking tokens** | Tokens a reasoning model spends before answering; billed as output, often far more than the visible answer | Hidden intermediate spill |
+| **OpenAI-compatible API** | The Chat Completions request/response shape (`messages`, `choices`, `usage`) that most LLM tools speak; many providers offer it | A common SQL dialect |
+| **LiteLLM** | Open-source library that calls 100+ model providers through one interface; ADK uses it via `LiteLlm` | A JDBC driver |
+| **Bearer token** | `Authorization: Bearer <secret>` header: whoever holds the secret is let in | Connection-string password |
+| **Streaming (SSE)** | The answer arrives token by token instead of all at once | Micro-batches vs one batch |
 | **jobUser vs dataViewer** | Run queries (project) vs read tables (dataset) | Warehouse usage vs table SELECT |
