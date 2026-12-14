@@ -2,7 +2,8 @@
 # LAYER   : Deployment — build once, run in tenant projects
 # WHY     : ONE registry owned by the platform, images pulled by tenant runtimes.
 #             push: only sa-cloudbuild-agents (the image builder, from bootstrap)
-#             pull: only the tenant's Cloud Run service agent
+#             pull: the tenant's Cloud Run service agent (at revision start)
+#                   + the tenant deployer (digest lookup at deploy time)
 #           Nobody pushes images by hand, and a tenant can't overwrite another tenant's images.
 #           Phase 6 (registries) builds on this repo.
 
@@ -41,6 +42,18 @@ resource "google_artifact_registry_repository_iam_member" "team_a_run_pulls" {
   # GOTCHA: the service agent appears shortly AFTER the API is enabled. If this fails with
   # "service account ... does not exist", retry the build: the second apply succeeds.
   depends_on = [google_project_service.team_a_run]
+}
+
+# The tenant DEPLOYER also needs read. At deploy time Cloud Run resolves the image tag to a digest
+# with the CALLER's credentials (here: sa-deploy-team-a), before the service agent ever pulls.
+# Without this: "Permission artifactregistry.repositories.downloadArtifacts denied" on gcloud run deploy.
+# Read only: the tenant can deploy any image in the repo but can never push or overwrite one.
+resource "google_artifact_registry_repository_iam_member" "team_a_deployer_reads" {
+  project    = var.platform_project_id
+  location   = var.region
+  repository = google_artifact_registry_repository.agents.name
+  role       = "roles/artifactregistry.reader"
+  member     = "serviceAccount:sa-deploy-team-a@${var.team_a_project_id}.iam.gserviceaccount.com"
 }
 
 output "agents_repository" {
