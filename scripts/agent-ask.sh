@@ -34,6 +34,13 @@ curl -sS -X POST "$URL/run" -o /tmp/agent-run.json -w ">> HTTP %{http_code}\n" \
         new_message: {role: "user", parts: [{text: $q}]} }')"
 echo ">> took $(( $(date +%s) - START ))s"
 
+# Errors (e.g. a guardrail block surfacing as HTTP 500) may come back as plain text, not JSON.
+if ! jq -e . /tmp/agent-run.json >/dev/null 2>&1; then
+  echo "RAW         $(head -c 500 /tmp/agent-run.json)"
+  echo "            (not JSON: check the agent's logs: gcloud run services logs read $AGENT ...)"
+  exit 0
+fi
+
 # Events, one line each: tool call → tool result → answer. Raw response in /tmp/agent-run.json.
 jq -r '
   if type == "array" then .[] | (.content.parts // [])[] |
