@@ -87,6 +87,17 @@ locals {
       project = var.platform_project_id
       role    = "roles/modelarmor.admin"
     }
+    # Phase 5a: Artifact Registry repo for agent images (stacks/50-agent-delivery)
+    "platform|roles/artifactregistry.admin" = {
+      project = var.platform_project_id
+      role    = "roles/artifactregistry.admin"
+    }
+    # Phase 5a: one Secret Manager secret per agent for its gateway key (modules/tenant).
+    # Terraform creates the empty secret; the key itself is added by a script, never by Terraform.
+    "team_a|roles/secretmanager.admin" = {
+      project = google_project.team_a.project_id
+      role    = "roles/secretmanager.admin"
+    }
   }
 }
 

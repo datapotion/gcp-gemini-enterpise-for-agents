@@ -7,17 +7,23 @@
 #             app "<tenant>-agent"        = the thing that holds the API KEY, subscribed to the plan
 #           Safe to re-run: existing objects are reused (HTTP 409 = already exists).
 #
-# Usage:  bash scripts/apigee-onboard-team.sh team-a
+#           Phase 5a: with an AGENT name, the app is per agent ("<tenant>-<agent>": its own key,
+#           its own quota counter, its own line in analytics) and the key goes STRAIGHT into the
+#           agent's Secret Manager secret (created by modules/tenant). It is never printed.
+#
+# Usage:  bash scripts/apigee-onboard-team.sh team-a                  (team app, prints key: VM tests)
+#         bash scripts/apigee-onboard-team.sh team-a sales-analyst    (agent app, key → Secret Manager)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 # shellcheck source=/dev/null
 source "$ROOT/config/poc.env"
 
-TENANT="${1:?usage: bash scripts/apigee-onboard-team.sh <tenant, e.g. team-a>}"
+TENANT="${1:?usage: bash scripts/apigee-onboard-team.sh <tenant, e.g. team-a> [agent]}"
+AGENT="${2:-}"
 PRODUCT="llm-standard"
 DEV_EMAIL="${TENANT}@agentplat.example" # an identifier for the team, not a real mailbox
-APP="${TENANT}-agent"
+APP="${TENANT}-${AGENT:-agent}"
 API="https://apigee.googleapis.com/v1/organizations/${PLATFORM_PROJECT_ID}"
 TOKEN="$(gcloud auth print-access-token)"
 
@@ -57,6 +63,17 @@ post "app $APP" "/developers/${DEV_EMAIL}/apps" "$(jq -n --arg app "$APP" --arg 
 
 KEY="$(curl -sS "$API/developers/${DEV_EMAIL}/apps/${APP}" -H "Authorization: Bearer $TOKEN" \
   | jq -r '.credentials[0].consumerKey')"
-echo
-echo "API key for $APP (treat it like a password; don't commit it):"
-echo "$KEY"
+
+if [ -z "$AGENT" ]; then
+  echo
+  echo "API key for $APP (treat it like a password; don't commit it):"
+  echo "$KEY"
+  exit 0
+fi
+
+# 4. Agent: store the key as a new version of the agent's secret. Only the agent's own service
+#    account can read it (modules/tenant/agents.tf). POC: tenant team-a lives in TEAM_A_PROJECT_ID.
+SECRET="llm-gateway-key-${AGENT}"
+printf '%s' "$KEY" | gcloud secrets versions add "$SECRET" \
+  --project="$TEAM_A_PROJECT_ID" --data-file=- >/dev/null
+echo ">> stored    key of $APP in Secret Manager: $SECRET (latest version, value not shown)"

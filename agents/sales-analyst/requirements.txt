@@ -1,0 +1,7 @@
+# Unpinned for the first build ON PURPOSE: versions current in late 2026 aren't known here.
+# The build prints `pip freeze`; copy the versions of these four in here afterwards, so every
+# later build is reproducible.
+google-adk
+litellm
+google-cloud-bigquery
+httpx

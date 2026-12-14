@@ -68,4 +68,12 @@ Old names still appear in code and APIs (`vertexai`, `aiplatform.googleapis.com`
 | **LiteLLM** | Open-source library that calls 100+ model providers through one interface; ADK uses it via `LiteLlm` | A JDBC driver |
 | **Bearer token** | `Authorization: Bearer <secret>` header: whoever holds the secret is let in | Connection-string password |
 | **Streaming (SSE)** | The answer arrives token by token instead of all at once | Micro-batches vs one batch |
+| **Direct VPC egress** | Cloud Run sends its outbound traffic into your VPC subnet; `all-traffic` = everything, `private-ranges-only` = only 10.x etc. | Routing all job traffic via the corporate proxy |
+| **Service agent (Cloud Run)** | Google-managed identity of the Cloud Run service itself (pulls images); not your app's identity | The scheduler's account vs the job's account |
+| **Secret Manager** | Stores secrets as versions; access granted per secret; Cloud Run can inject one as an env var | Vault for connection strings |
+| **Artifact Registry** | Stores container images (and packages) | Artifact repository for job JARs |
+| **Cold start** | Delay when a scaled-to-zero service gets its first request and must start an instance | Cluster spin-up before the first job |
+| **Platform / tenant boundary** | Platform owns networks, identities, guardrails; tenants own their code, runtimes and table contents, deployed by their own identity | Platform team owns the warehouse; domain teams own their schemas |
+| **actAs (iam.serviceAccountUser)** | Permission to make a resource RUN AS a service account; needed to deploy Cloud Run as agt-x | Permission to schedule a job under a service user |
+| **Org policy** | Organisation-wide rules Google enforces on every request, e.g. allowed Cloud Run egress; needs an organisation | Database-level constraints nobody can bypass |
 | **jobUser vs dataViewer** | Run queries (project) vs read tables (dataset) | Warehouse usage vs table SELECT |
