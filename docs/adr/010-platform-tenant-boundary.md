@@ -20,6 +20,9 @@ Split by **ownership and rate of change**:
 - `roles/run.developer` on the tenant project (deploy and update services);
 - `roles/iam.serviceAccountUser` on **each agent SA**, not the project (deploy *as* its agents only);
 - `roles/bigquery.dataEditor` on the tenant **dataset** (its tables, not the dataset itself).
+- `roles/artifactregistry.reader` on the platform's **`agents` repo** (stack `50-agent-delivery`):
+  `gcloud run deploy` resolves the image tag to a digest with the **caller's** credentials. Found by the
+  first deploy (`artifactregistry.repositories.downloadArtifacts` denied). Read only: no push.
 
 It cannot change networks, firewall, DNS, IAM, service accounts, read secrets, or reach other
 projects (runbook 5a, test F, checks this with `testIamPermissions`).

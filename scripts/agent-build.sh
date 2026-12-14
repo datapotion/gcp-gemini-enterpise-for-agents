@@ -24,7 +24,9 @@ IMAGE="$REGION-docker.pkg.dev/$PLATFORM_PROJECT_ID/agents/$AGENT:$TAG"
 BUILD_SA="sa-cloudbuild-agents@$PLATFORM_PROJECT_ID.iam.gserviceaccount.com"
 
 echo ">> building $IMAGE"
-gcloud builds submit "$DIR" \
+# beta: streams the logs from Cloud Logging (cloudbuild.yaml uses CLOUD_LOGGING_ONLY); the GA command
+# only streams from Cloud Storage and would show nothing, including the show-versions step.
+gcloud beta builds submit "$DIR" \
   --project="$PLATFORM_PROJECT_ID" \
   --region="$REGION" \
   --config="$DIR/cloudbuild.yaml" \

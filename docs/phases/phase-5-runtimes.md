@@ -263,6 +263,8 @@ express, like the egress flag, belongs in org policy."
   Agent Runtime sessions (5b) or a database.
 - **`litellm.ssl_verify = False`** is a POC shortcut for the eval gateway certificate. Production: a
   real certificate for the gateway hostname.
-- **Image pulls are done by the Cloud Run service agent**, not the agent's service account: that's
-  who needs `artifactregistry.reader`.
+- **Two identities read the image, at two moments.** At deploy, Cloud Run resolves the tag to a
+  digest as the **deployer** (`sa-deploy-team-a`); at revision start, the **Cloud Run service agent**
+  pulls it. Neither is the agent's own SA. Both need `artifactregistry.reader`; missing the first gives
+  `downloadArtifacts denied` on `gcloud run deploy`.
 - **`requirements.txt` is unpinned for the first build**: pin the versions the build prints.
