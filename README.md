@@ -2,7 +2,7 @@
 
 A reusable GenAI/agent **platform** on Google Cloud: landing zone, IAM, networking,
 LLM gateway (Apigee), guardrails (Model Armor), agent runtimes (Agent Runtime / Cloud Run / GKE),
-registry, evaluation, monitoring, cost governance and CI/CD — all in Terraform.
+registry, RAG (grounding on team documents), evaluation, monitoring, cost governance and CI/CD — all in Terraform.
 Agents are deliberately simple; the platform is the point.
 
 **Working model:** code lives here → GitHub → run in Cloud Shell. After Phase 0, Cloud Build runs Terraform.
@@ -15,8 +15,9 @@ Agents are deliberately simple; the platform is the point.
 | 2 | Networking | **done** — [runbook](docs/phases/phase-2-network.md) |
 | 3 | Data perimeter: egress lockdown (enforced) + VPC-SC (designed — ADR-006) | **done** — [runbook](docs/phases/phase-3-vpc-sc.md) |
 | 4 | Apigee LLM gateway + Model Armor | **done** (optional: rev 3 with built-in AI policies) — [runbook](docs/phases/phase-4-gateway.md) |
-| 5 | Runtimes: Agent Runtime vs Cloud Run vs GKE | **in progress** (5.0 OpenAI-compatible gateway ✔, 5a Cloud Run) — [runbook](docs/phases/phase-5-runtimes.md) |
+| 5 | Runtimes: Agent Runtime vs Cloud Run vs GKE | **in progress** (5.0 OpenAI-compatible gateway ✔, 5a Cloud Run ✔, next 5b Agent Runtime) — [runbook](docs/phases/phase-5-runtimes.md) |
 | 6 | Registries | |
+| 6b | RAG / knowledge layer: retrieval-option ADR (managed search vs RAG Engine vs Vector Search vs BigQuery vector search), ingestion with embeddings via the gateway, one corpus per team, inside the perimeter, Model Armor on retrieved text | |
 | 7 | Evaluation gate | |
 | 8 | Monitoring + cost optimization | |
 | 9 | Gemini Enterprise rollout | |
