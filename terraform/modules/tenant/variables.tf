@@ -27,3 +27,14 @@ variable "labels" {
   type    = map(string)
   default = {}
 }
+
+variable "agents" {
+  description = "Agents this tenant runs. Each gets its own service account (agt-<name>) and gateway-key secret."
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition     = alltrue([for a in var.agents : can(regex("^[a-z][a-z0-9-]{2,24}$", a))])
+    error_message = "agent names: 3-25 chars, lowercase letters, digits, dashes, starting with a letter (service account IDs max 30 chars incl. 'agt-')."
+  }
+}

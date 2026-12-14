@@ -1,0 +1,18 @@
+# SERVICE : Cloud Build (image build) — run by scripts/agent-build.sh as sa-cloudbuild-agents
+# LAYER   : Deployment
+# WHY     : Build the image, list exact package versions (to pin requirements.txt), push it.
+#           This file lives next to the agent, NOT in cloudbuild/, so changing an agent doesn't
+#           start the Terraform pipeline (its trigger watches cloudbuild/**).
+steps:
+  - id: build
+    name: gcr.io/cloud-builders/docker
+    args: ["build", "-t", "${_IMAGE}", "."]
+  - id: show-versions
+    name: gcr.io/cloud-builders/docker
+    entrypoint: sh
+    args: ["-c", "docker run --rm --entrypoint pip ${_IMAGE} freeze | grep -iE '^(google-adk|litellm|google-cloud-bigquery|httpx)==' || true"]
+
+images: ["${_IMAGE}"]
+
+options:
+  logging: CLOUD_LOGGING_ONLY # required with a custom build service account

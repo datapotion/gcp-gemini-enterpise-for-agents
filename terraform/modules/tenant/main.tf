@@ -5,6 +5,7 @@
 #             - a custom role with only the telemetry permissions an agent needs
 #             - its own BigQuery dataset, readable ONLY by its own agent
 #           Later phases attach this identity to Agent Runtime / Cloud Run / GKE.
+#           Phase 5a: agents.tf adds ONE identity + ONE secret PER AGENT (var.agents).
 
 locals {
   dataset_prefix = replace(var.tenant, "-", "_") # BigQuery IDs can't contain dashes
@@ -18,6 +19,7 @@ resource "google_project_service" "this" {
     "logging.googleapis.com",
     "monitoring.googleapis.com",
     "cloudtrace.googleapis.com",
+    "secretmanager.googleapis.com", # Phase 5a: per-agent gateway keys
   ])
 
   project            = var.project_id
