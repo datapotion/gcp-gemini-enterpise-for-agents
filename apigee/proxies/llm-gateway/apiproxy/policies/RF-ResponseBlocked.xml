@@ -1,10 +1,10 @@
-<!-- Unsafe response: stop here with 502. -->
+<!-- Unsafe response: stop here with 400 (not 5xx: clients would retry and re-bill a generation that will be blocked again) -->
 <RaiseFault name="RF-ResponseBlocked">
   <FaultResponse>
     <Set>
       <StatusCode>400</StatusCode>
       <ReasonPhrase>Bad Request</ReasonPhrase>
-      <Payload contentType="application/json" variablePrefix="@" variableSuffix="#">{"error":"invalid_request_error","code":"response_blocked","message":"Response withheld by platform guardrail","filters":"@armorResp.filters#"}</Payload>
+      <Payload contentType="application/json" variablePrefix="@" variableSuffix="#">{"error":{"type":"invalid_request_error","code":"response_blocked","message":"Response withheld by platform guardrail","filters":"@armorResp.filters#"}}</Payload>
     </Set>
   </FaultResponse>
   <IgnoreUnresolvedVariables>true</IgnoreUnresolvedVariables>
