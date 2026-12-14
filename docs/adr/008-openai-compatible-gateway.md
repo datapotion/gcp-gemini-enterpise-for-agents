@@ -23,9 +23,16 @@ no streaming, copied into every agent, or published as an internal SDK).
 - Zero gateway-specific code in agents; framework choice stays free.
 - Multi-provider later (e.g. Gemma on GKE, Phase 5c) is a gateway routing change, not an agent change.
 - The proxy now carries two request formats: more extraction code to maintain (two JS paths).
-- A blocked response is a 502, which OpenAI clients retry (re-generating and re-billing). To revisit:
-  `200` + `finish_reason: "content_filter"`, OpenAI's own convention.
-- Error bodies are not yet in OpenAI's error shape.
+- **A blocked response is a 400** (proxy revision 5). It was a 502 at first, and OpenAI-style clients
+  retry 5xx: in 5a one blocked question took the agent 43 s, consistent with retries, each generating (and billing) the answer
+  again. A guardrail block is not transient, so a retry can only fail again; 4xx are not retried
+  (except 408/409/429). After the change the logs show a single call (no retries). Alternative not taken:
+  `200` + `finish_reason: "content_filter"` (OpenAI's convention for filtered output): it hides the
+  block inside a "success", so an agent that doesn't check `finish_reason` treats it as an answer.
+- **Error bodies move to OpenAI's shape**, `{"error":{"type","code","message",...}}`, so client
+  libraries surface the message (LiteLLM: `BadRequestError ... Response withheld by platform
+  guardrail`). `RF-ResponseBlocked` is the first; the other RaiseFaults still use the flat
+  `{"error":"<code>",...}` and follow in a later change. Both shapes keep the code (`response_blocked`).
 
 ## Alternatives considered
 - **Custom ADK model adapter per agent** (subclass `BaseLlm`): no gateway change, but knowledge of the

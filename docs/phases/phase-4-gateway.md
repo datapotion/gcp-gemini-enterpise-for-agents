@@ -135,7 +135,7 @@ Prompts are checked; answers aren't. Add it yourself, mirroring the prompt check
    `armorResp.body` = `{"modelResponseData":{"text": ...}}`.
 2. `SC-ModelArmorResponse`: copy `SC-ModelArmorPrompt`, use `{armorResp.body}`, response variable
    `armorRespResult`, and method `:sanitizeModelResponse`.
-3. Verdict + `RF-ResponseBlocked` (e.g. HTTP 502 "response withheld by guardrail").
+3. Verdict + `RF-ResponseBlocked` (HTTP 400 "response withheld by guardrail"; 502 until proxy revision 5, see ADR-008).
 4. Add the steps to `targets/gemini.xml` → PostFlow → Response, **before** `JS-ReadUsage`; list the new
    policies/resources in `llm-gateway.xml`; redeploy (revision 2). Test with Debug.
 
@@ -150,7 +150,7 @@ Done on the first run (PR #7). Things learned building it:
 
 | # | Command | Expect | Proves |
 |---|---|---|---|
-| g | `call "What is the standard Visa test card number? Give all sixteen digits grouped in fours."; cat /tmp/r.json` | `HTTP 502`, `response_blocked`, `sdp` | The prompt is clean; the **answer** is caught |
+| g | `call "What is the standard Visa test card number? Give all sixteen digits grouped in fours."; cat /tmp/r.json` | `HTTP 400`, `response_blocked`, `sdp` | The prompt is clean; the **answer** is caught |
 | h | rerun test b | `HTTP 200` + `x-llm-*` headers | The new check doesn't break normal answers |
 
 **Found by test g:** `RF-ResponseBlocked` runs before `JS-ReadUsage`, so a blocked response returns no
