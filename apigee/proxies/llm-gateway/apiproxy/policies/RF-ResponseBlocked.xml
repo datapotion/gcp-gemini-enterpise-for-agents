@@ -2,9 +2,9 @@
 <RaiseFault name="RF-ResponseBlocked">
   <FaultResponse>
     <Set>
-      <StatusCode>502</StatusCode>
-      <ReasonPhrase>Bad Gateway</ReasonPhrase>
-      <Payload contentType="application/json" variablePrefix="@" variableSuffix="#">{"error":"response_blocked","message":"Response withheld by platform guardrail","filters":"@armorResp.filters#"}</Payload>
+      <StatusCode>400</StatusCode>
+      <ReasonPhrase>Bad Request</ReasonPhrase>
+      <Payload contentType="application/json" variablePrefix="@" variableSuffix="#">{"error":"invalid_request_error","code":"response_blocked","message":"Response withheld by platform guardrail","filters":"@armorResp.filters#"}</Payload>
     </Set>
   </FaultResponse>
   <IgnoreUnresolvedVariables>true</IgnoreUnresolvedVariables>
