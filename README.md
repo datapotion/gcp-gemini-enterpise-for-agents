@@ -17,7 +17,7 @@ Agents are deliberately simple; the platform is the point.
 | 4 | Apigee LLM gateway + Model Armor | **done** (optional: rev 3 with built-in AI policies) — [runbook](docs/phases/phase-4-gateway.md) |
 | 5 | Runtimes: Agent Runtime vs Cloud Run vs GKE | **in progress** (5.0 OpenAI-compatible gateway ✔, 5a Cloud Run ✔, next 5b Agent Runtime) — [runbook](docs/phases/phase-5-runtimes.md) |
 | 6 | Registries | |
-| 6b | RAG / knowledge layer: retrieval-option ADR (managed search vs RAG Engine vs Vector Search vs BigQuery vector search), ingestion with embeddings via the gateway, one corpus per team, inside the perimeter, Model Armor on retrieved text | |
+| 6b | RAG / knowledge layer, build vs buy: (1) managed search first (Google's managed search / RAG Engine) as the baseline; (2) own build on BigQuery vector search: event-triggered ingestion (new/changed/deleted docs), embeddings via the gateway, per-document permission filtering, inside the perimeter, Model Armor on retrieved text; ADR records the decision (connectors, Document AI parsing, hybrid search + reranking noted, not built) | |
 | 7 | Evaluation gate | |
 | 8 | Monitoring + cost optimization | |
 | 9 | Gemini Enterprise rollout | |
