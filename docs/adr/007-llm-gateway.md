@@ -18,7 +18,8 @@ egress (ADR-006).
   tenant → app holds the key. Onboarding by `scripts/apigee-onboard-team.sh`.
 - **Guardrails:** Model Armor template (PI/jailbreak, RAI, malicious URI, basic SDP) called in both
   directions via ServiceCallout + JavaScript: `sanitizeUserPrompt` on the request (400 if blocked) and
-  `sanitizeModelResponse` on the answer (502 if blocked; skipped when the model returned no text).
+  `sanitizeModelResponse` on the answer (400 if blocked, originally 502: see ADR-008 for why; skipped
+  when the model returned no text).
   **Fail closed** (503) if Model Armor is unavailable.
 - **Default model:** `gemini-3.8-flash` (`config/poc.env` → proxy property + product attribute).
   `gemini-2.5-flash` was retired on Agent Platform before this phase ran (404 on the baseline call).
