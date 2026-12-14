@@ -1,7 +1,8 @@
-# Unpinned for the first build ON PURPOSE: versions current in late 2026 aren't known here.
-# The build prints `pip freeze`; copy the versions of these four in here afterwards, so every
-# later build is reproducible.
-google-adk
-litellm
-google-cloud-bigquery
-httpx
+# Pinned to the versions of the first build (2026-12-14, image sales-analyst:420eedf), which passed
+# runbook 5a tests A-F. Pinning makes every later build reproducible: same code + same versions.
+# To upgrade: bump a version here, rebuild, rerun the tests. (Their own dependencies are not pinned;
+# a lock file, e.g. pip-compile, is the production step.)
+google-adk==2.16.1
+litellm==1.113.4
+google-cloud-bigquery==3.47.2
+httpx==0.29.0

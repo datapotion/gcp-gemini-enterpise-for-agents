@@ -274,4 +274,6 @@ express, like the egress flag, belongs in org policy."
   digest as the **deployer** (`sa-deploy-team-a`); at revision start, the **Cloud Run service agent**
   pulls it. Neither is the agent's own SA. Both need `artifactregistry.reader`; missing the first gives
   `downloadArtifacts denied` on `gcloud run deploy`.
-- **`requirements.txt` is unpinned for the first build**: pin the versions the build prints.
+- **`requirements.txt` was unpinned for the first build**, then pinned to the versions it printed.
+  Reading them later from Cloud Logging: each line is prefixed `Step #1 - "show-versions": `, so don't
+  anchor a grep with `^`.
