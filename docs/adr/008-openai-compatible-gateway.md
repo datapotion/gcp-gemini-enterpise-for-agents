@@ -31,8 +31,15 @@ no streaming, copied into every agent, or published as an internal SDK).
   block inside a "success", so an agent that doesn't check `finish_reason` treats it as an answer.
 - **Error bodies move to OpenAI's shape**, `{"error":{"type","code","message",...}}`, so client
   libraries surface the message (LiteLLM: `BadRequestError ... Response withheld by platform
-  guardrail`). `RF-ResponseBlocked` is the first; the other RaiseFaults still use the flat
-  `{"error":"<code>",...}` and follow in a later change. Both shapes keep the code (`response_blocked`).
+  guardrail`). `RF-ResponseBlocked` was first (revision 5); since **proxy revision 6** (2026-12-15)
+  every RaiseFault uses it: `prompt_blocked`, `streaming_not_supported`, `not_found` (type
+  `invalid_request_error`) and `guardrail_unavailable` (type `server_error`, still a **503**: Model
+  Armor being down IS transient, so a client retry is welcome and the gateway still fails closed).
+  Why it matters, measured in 5b: with the flat shape a blocked prompt reached the Agent Runtime
+  caller as only `Error code: 400`; with the nested shape it arrives as `Prompt blocked by platform
+  guardrail`. LiteLLM reads `error.message`; a flat `error` string has none.
+  Still open: Apigee's built-in faults (bad key, quota) answer `{"fault":...}`; aligning them needs a
+  FaultRule (Phase 8).
 
 ## Alternatives considered
 - **Custom ADK model adapter per agent** (subclass `BaseLlm`): no gateway change, but knowledge of the

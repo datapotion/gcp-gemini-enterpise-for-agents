@@ -1,6 +1,6 @@
 # ADR-009: Agents on Cloud Run — identity, secrets, egress, delivery
 
-**Status:** Accepted — 2026-12-13 (5a). Runtime comparison completed after 5b/5c.
+**Status:** Accepted — 2026-12-13 (5a). Runtime comparison: ADR-012.
 
 ## Context
 The first real agent (`sales-analyst`, team-a) must run with tenant-level isolation, reach models

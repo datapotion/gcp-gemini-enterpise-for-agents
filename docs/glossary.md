@@ -87,3 +87,7 @@ Old names still appear in code and APIs (`vertexai`, `aiplatform.googleapis.com`
 | **min_instances** | Instances kept running with no traffic. Agent Runtime defaults to 1 (billed when idle); 0 = scale to zero | A cluster that never auto-terminates |
 | **Memory Bank** | Agent Runtime's long-term memory: facts about a user, extracted from conversations by a Gemini model, searchable in later sessions | A user-profile table filled by an extraction job |
 | **Session vs memory** | Session = one conversation's history; memory = facts kept across conversations | Transaction log vs a customer dimension |
+| **GKE Autopilot** | GKE mode where Google runs the nodes and you pay per pod's requested CPU/memory; a cluster fee still applies | Serverless Spark vs managing executors |
+| **Workload Identity Federation for GKE** | A Kubernetes service account acts as a Google IAM identity: no key files in pods | Each job runs as its own service account |
+| **vLLM** | Open-source server for running models (e.g. Gemma) on GPUs, with an OpenAI-compatible API | A query engine you host yourself |
+| **Endpoint attachment** (Apigee) | Lets Apigee reach a private backend in your VPC through a PSC service attachment | A private link from the gateway to your service |
