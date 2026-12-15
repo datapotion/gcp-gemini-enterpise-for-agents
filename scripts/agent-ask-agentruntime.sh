@@ -8,6 +8,8 @@
 #
 # Usage:  bash scripts/agent-ask-agentruntime.sh sales-analyst "How many orders are in each status?" [session-id]
 #         bash scripts/agent-ask-agentruntime.sh sales-analyst --sessions      (list this user's sessions)
+#         bash scripts/agent-ask-agentruntime.sh sales-analyst --memories "what does the user care about"
+#                                                     (search this user's long-term memories)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -36,6 +38,14 @@ query() {  # class method + input JSON → :query (one JSON answer)
 if [ "$QUESTION" = "--sessions" ]; then
   query async_list_sessions "$(jq -n --arg u "$USER_ID" '{user_id: $u}')" \
     | jq -r '.output.sessions[]? | "\(.id)  last update \((.lastUpdateTime // .last_update_time // "?") | if type == "number" then (floor | todate) else . end)"'
+  exit 0
+fi
+
+if [ "$QUESTION" = "--memories" ]; then
+  FOUND="$(query async_search_memory "$(jq -n --arg u "$USER_ID" --arg q "${3:-preferences}" '{user_id: $u, query: $q}')")"
+  echo "$FOUND" | jq -r '.output.memories[]? | "- \((.memory.fact // .fact // (. | tostring))[0:300])"' 2>/dev/null \
+    | grep . || echo "no memories parsed. Raw answer: $(echo "$FOUND" | head -c 500)"
+  echo "(none yet? generation runs in the background: give it a minute)"
   exit 0
 fi
 

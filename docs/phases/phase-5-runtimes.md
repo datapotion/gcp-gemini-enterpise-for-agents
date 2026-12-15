@@ -393,6 +393,10 @@ curl -s -X POST "https://cloudresourcemanager.googleapis.com/v1/projects/$TEAM_A
    its 200 when the stream opens, so a later failure can only arrive as an event: a client that
    checks only the status code thinks it worked. And the gateway's reason (`prompt_blocked`) is
    gone by the time it reaches the caller. Both are the tenant's to handle (model-error callback).
+   The Visa question (response block) DID show "Response withheld by platform guardrail": that
+   RaiseFault uses OpenAI's nested `{"error":{"message":...}}` shape, which LiteLLM can read. The
+   prompt block still uses our old flat shape, so only "Error code: 400" survives. The error SHAPE
+   decides whether the reason reaches the caller: align every RaiseFault to the nested shape (ADR-008).
 
 ### Clean up
 Nothing to delete daily: `min_instances = 0`. `end-of-day.sh` now lists Agent Runtime agents and their
@@ -429,3 +433,48 @@ gets attachment-only rights, not network admin."
 - **Memory vs instruction**: with managed sessions the agent *has* the earlier answer, but still calls
   the tool for every data question because its instruction says so. Each repeat = a BigQuery query +
   an extra model call. Deciding when history is enough is prompt design (tenant), and a cost lever.
+
+### 5b, part 2 — Memory (Memory Bank)
+**Sessions** remember within ONE conversation (test B). **Memory** keeps facts about a USER across
+conversations: tell the agent in Monday's session that you only care about returns, and Tuesday's
+new session already knows. Agent Runtime has a built-in **Memory Bank**; AdkApp uses it automatically.
+```
+turn ends ──after_agent_callback──▶ Memory Bank ──(background)──▶ its OWN Gemini extracts facts
+                                                                  "user cares about returns"
+next turn, any session ──PreloadMemoryTool──▶ this user's memories ──▶ added to the prompt
+```
+| Change | Where | Why |
+|---|---|---|
+| `PreloadMemoryTool` + `remember_latest_turn` callback, only if `ENABLE_MEMORY=1` | `agent.py` | Read memories every turn, hand over each finished turn. Off on Cloud Run (in-memory = forgets) |
+| `roles/aiplatform.memoryUser` for `agt-*` | `modules/tenant/agents.tf` | Read + write + generate memories. `aiplatform.user` wouldn't be enough (and adds model access) |
+| `ENABLE_MEMORY=1`, method `async_search_memory` | `agentruntime_deploy.py` | Switch it on; let you look into the memories |
+| Update leaves `psc_interface_config` out | `agentruntime_deploy.py` | A PSC interface can't change on an existing agent |
+
+**The governance catch**: the extraction model is called by Google's Memory Bank service, **not** by our
+agent through the gateway. Your words reach a model with no gateway key, quota, token record or Model
+Armor check (ADR-011). Find it, say it, decide it: that's the platform architect's job.
+
+**Steps**
+1. PR → plan → merge → approve: `10-tenants`: `1 to add` (memoryUser).
+2. Redeploy (an **update** this time: code and env vars change, memories and sessions are kept):
+   `bash scripts/agent-deploy-agentruntime.sh sales-analyst`
+
+**Proof**
+| # | Command | Expect | Proves |
+|---|---|---|---|
+| G | `bash scripts/agent-ask-agentruntime.sh sales-analyst "Please remember: I only care about returned orders. How many are there?"` | tool call, answer with Returned | Turn handed to Memory Bank |
+| H | wait ~1 min, then `bash scripts/agent-ask-agentruntime.sh sales-analyst --memories "which orders does the user care about"` | a fact like "only cares about returned orders" | Memory Bank extracted it, in the background, with its own model |
+| I | **new session** (no 3rd argument): `"Give me the number I care about."` | the Returned count, without you saying "returned" | Memory crosses sessions; test B's session memory didn't |
+
+Each turn now also costs Memory Bank model calls that the gateway's analytics never show: compare
+the Apigee analytics count for G–I with the number of model calls you'd expect.
+
+**Break it**: remove `memoryUser` from `agt-sales-analyst` (same commands as 5b break-it 1), ask a
+question. Predict: does the agent answer? (The callback and the preload run outside the model call.)
+Restore afterwards.
+
+**Gotchas**
+- Memory generation is **asynchronous**: a fact said now is searchable only after a short delay.
+- Memories are scoped by **user ID and app name**: a different `user_id` sees nothing. Our script
+  always uses `cli-user`.
+- Deleting the agent deletes its built-in Memory Bank too.
