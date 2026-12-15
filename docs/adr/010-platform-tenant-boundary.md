@@ -14,7 +14,7 @@ Split by **ownership and rate of change**:
 | Owner | Owns | Delivered by |
 |---|---|---|
 | **Platform team** | projects, VPCs, firewall, DNS, PSC, gateway, registry, agent identities (`agt-*`), gateway-key secrets, dataset **containers** (location, readers, labels), guardrails | this repo, Terraform pipeline (`sa-cloudbuild-terraform`), reviewed PRs |
-| **Tenant team** | agent code and images, Cloud Run services, tables / views / models **inside** its dataset | the tenant's own pipeline, running as **`sa-deploy-<tenant>`** |
+| **Tenant team** | agent code and images, Cloud Run services, Agent Runtime agents, tables / views / models **inside** its dataset | the tenant's own pipeline, running as **`sa-deploy-<tenant>`** |
 
 `sa-deploy-<tenant>` (from `modules/tenant/deployer.tf`) holds only:
 - `roles/run.developer` on the tenant project (deploy and update services);
@@ -23,6 +23,9 @@ Split by **ownership and rate of change**:
 - `roles/artifactregistry.reader` on the platform's **`agents` repo** (stack `50-agent-delivery`):
   `gcloud run deploy` resolves the image tag to a digest with the **caller's** credentials. Found by the
   first deploy (`artifactregistry.repositories.downloadArtifacts` denied). Read only: no push.
+- custom role **`agentRuntimeDeployer`** on the tenant project (5b, ADR-011):
+  `aiplatform.reasoningEngines.create/get/list/update/delete`. Not `roles/aiplatform.user`, which also
+  allows calling models directly, around the gateway.
 
 It cannot change networks, firewall, DNS, IAM, service accounts, read secrets, or reach other
 projects (runbook 5a, test F, checks this with `testIamPermissions`).

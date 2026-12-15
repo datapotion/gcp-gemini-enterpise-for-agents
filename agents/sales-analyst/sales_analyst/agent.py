@@ -6,12 +6,14 @@ WHY     : One small, real agent: answers questions about team A's orders.
                      which can read team A's dataset and nothing else (Phase 1 + modules/tenant).
             - MODEL: only through the platform LLM gateway (Phase 4), in the OpenAI format
                      (ADR-008). The agent has NO Google model permissions; the gateway key is its
-                     only way to a model. The key arrives as an environment variable that Cloud Run
-                     fills from Secret Manager, so it never appears in code, image or git.
+                     only way to a model. The key arrives as an environment variable that the
+                     runtime (Cloud Run, Agent Runtime) fills from Secret Manager, so it never
+                     appears in code, image or git.
           The code is the same on every runtime: only the environment variables differ.
 """
 import os
 
+import httpx
 import litellm
 from google.adk.agents import Agent
 from google.adk.models.lite_llm import LiteLlm
@@ -37,6 +39,30 @@ def orders_by_status() -> dict:
     return {"rows": [{"status": r["status"], "orders": r["orders"]} for r in rows]}
 
 
+def egress_check() -> dict:
+    """Checks which network destinations this agent can reach. Use it only when the user asks for
+    an egress check or a network check.
+    """
+    # POC proof only (5b): Agent Runtime has no web server of ours, so main.py's /debug/egress
+    # doesn't exist there. Same fixed targets, no user input. Off unless DEBUG_EGRESS_TOOL=1.
+    targets = {
+        "internet (pypi.org)": "https://pypi.org/simple/",
+        "gateway (llm.platform.internal)": os.environ["LLM_GATEWAY_URL"],
+    }
+    results = {}
+    for name, url in targets.items():
+        try:
+            r = httpx.get(url, timeout=5, verify=False)
+            results[name] = f"reachable (HTTP {r.status_code})"
+        except Exception as e:  # timeout, DNS failure, connection refused...
+            results[name] = f"blocked ({type(e).__name__})"
+    return results
+
+
+TOOLS = [orders_by_status]
+if os.environ.get("DEBUG_EGRESS_TOOL") == "1":  # remove before production
+    TOOLS.append(egress_check)
+
 root_agent = Agent(
     name="sales_analyst",
     model=LiteLlm(
@@ -51,5 +77,5 @@ root_agent = Agent(
         "You are a sales analyst for team A. For any question about orders, call the "
         "orders_by_status tool. Answer briefly and quote the numbers you used."
     ),
-    tools=[orders_by_status],
+    tools=TOOLS,
 )

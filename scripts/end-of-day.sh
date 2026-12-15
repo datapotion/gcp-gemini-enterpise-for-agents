@@ -29,3 +29,11 @@ for p in "$PLATFORM_PROJECT_ID" "$TEAM_A_PROJECT_ID"; do
   gcloud container clusters list --project="$p" --format="table(name,location,status)" 2>/dev/null \
     || echo "(GKE API not enabled — nothing to list)"
 done
+
+# Phase 5b: Agent Runtime agents bill per instance while an instance runs. Ours deploy with
+# min_instances 0 (scale to zero), so they may stay; this shows them, with their minimum.
+echo "--- $TEAM_A_PROJECT_ID: Agent Runtime agents (min instances should be 0)"
+curl -sS -H "Authorization: Bearer $(gcloud auth print-access-token)" \
+  "https://$REGION-aiplatform.googleapis.com/v1/projects/$TEAM_A_PROJECT_ID/locations/$REGION/reasoningEngines" 2>/dev/null \
+  | jq -r '.reasoningEngines[]? | "\(.displayName)  min_instances=\(.spec.deploymentSpec.minInstances // "not in the answer: check the console")"' \
+  || echo "(Agent Platform API not enabled — nothing to list)"

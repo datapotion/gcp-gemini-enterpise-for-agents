@@ -10,6 +10,7 @@
 #   team-a    primary   10.20.0.0/20   (VMs, GKE nodes)
 #             pods      10.21.0.0/17   (GKE pod IPs, Phase 5)
 #             services  10.22.0.0/20   (GKE service IPs, Phase 5)
+#             agent-rt  10.20.16.0/28  (Agent Runtime PSC interfaces, Phase 5b)
 #   reserved for team-b 10.30.0.0/16 ...
 
 locals {
@@ -73,6 +74,45 @@ resource "google_compute_network_peering" "team_a_to_platform" {
 
   # Two peering operations at once on the same networks can conflict.
   depends_on = [google_compute_network_peering.platform_to_team_a]
+}
+
+# ---- Phase 5b: a door for Agent Runtime into team-a's VPC (PSC interface, ADR-011) --------------
+# Agent Runtime runs agents in a GOOGLE-owned project. To reach our private gateway it needs a
+# network interface inside our VPC: a Private Service Connect INTERFACE (PSC-I). We offer it a
+# NETWORK ATTACHMENT, which says "producers may plug an interface into THIS subnet".
+#   PSC endpoint  (Phase 4): WE reach INTO a Google-managed service (Apigee)    consumer → producer
+#   PSC interface (Phase 5b): a Google-managed service reaches INTO our VPC     producer → consumer
+# Its own small subnet (min /28), so firewall rules and logs can tell Agent Runtime traffic apart.
+# Inside 10.0.0.0/8, so Phase 3's egress rules already allow it to reach the gateway (10.20.0.100).
+resource "google_compute_subnetwork" "team_a_agent_runtime" {
+  project                  = var.team_a_project_id
+  name                     = "snet-team-a-agent-runtime"
+  region                   = var.region
+  network                  = module.vpc_team_a.network_self_link
+  ip_cidr_range            = "10.20.16.0/28"
+  private_ip_google_access = true
+}
+
+resource "google_compute_network_attachment" "team_a_agents" {
+  project     = var.team_a_project_id
+  name        = "na-team-a-agents"
+  region      = var.region
+  description = "Agent Runtime agents of team-a plug in here (PSC interface)"
+  subnetworks = [google_compute_subnetwork.team_a_agent_runtime.self_link]
+
+  # MANUAL, not the docs' AUTOMATIC: no producer is accepted unless allowed. Agent Platform's
+  # service agent updates the accept list itself when an agent is deployed (it gets the rights for
+  # that in 50-agent-delivery), so the platform keeps control over who may update it.
+  connection_preference = "ACCEPT_MANUAL"
+
+  # The service agent edits the accept lists: don't let the next apply undo its changes.
+  lifecycle {
+    ignore_changes = [producer_accept_lists, producer_reject_lists]
+  }
+}
+
+output "team_a_network_attachment" {
+  value = google_compute_network_attachment.team_a_agents.id
 }
 
 output "team_a_subnet" {
