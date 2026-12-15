@@ -5,7 +5,7 @@
     <Set>
       <StatusCode>400</StatusCode>
       <ReasonPhrase>Bad Request</ReasonPhrase>
-      <Payload contentType="application/json" variablePrefix="@" variableSuffix="#">{"error":"prompt_blocked","message":"Blocked by platform guardrail (Model Armor)","filters":"@armor.filters#"}</Payload>
+      <Payload contentType="application/json" variablePrefix="@" variableSuffix="#">{"error":{"type":"invalid_request_error","code":"prompt_blocked","message":"Prompt blocked by platform guardrail","filters":"@armor.filters#"}}</Payload>
     </Set>
   </FaultResponse>
   <IgnoreUnresolvedVariables>true</IgnoreUnresolvedVariables>

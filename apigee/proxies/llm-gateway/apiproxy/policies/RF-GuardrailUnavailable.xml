@@ -5,7 +5,7 @@
     <Set>
       <StatusCode>503</StatusCode>
       <ReasonPhrase>Service Unavailable</ReasonPhrase>
-      <Payload contentType="application/json" variablePrefix="@" variableSuffix="#">{"error":"guardrail_unavailable","message":"Safety check failed; request not forwarded","detail":"@armor.errorDetail#"}</Payload>
+      <Payload contentType="application/json" variablePrefix="@" variableSuffix="#">{"error":{"type":"server_error","code":"guardrail_unavailable","message":"Safety check failed; request not forwarded","detail":"@armor.errorDetail#"}}</Payload>
     </Set>
   </FaultResponse>
   <IgnoreUnresolvedVariables>true</IgnoreUnresolvedVariables>

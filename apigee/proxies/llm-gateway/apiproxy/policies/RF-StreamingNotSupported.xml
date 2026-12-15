@@ -5,7 +5,7 @@
     <Set>
       <StatusCode>400</StatusCode>
       <ReasonPhrase>Bad Request</ReasonPhrase>
-      <Payload contentType="application/json" variablePrefix="@" variableSuffix="#">{"error":"streaming_not_supported","message":"Send stream=false: the gateway checks complete responses"}</Payload>
+      <Payload contentType="application/json" variablePrefix="@" variableSuffix="#">{"error":{"type":"invalid_request_error","code":"streaming_not_supported","message":"Send stream=false: the gateway checks complete responses"}}</Payload>
     </Set>
   </FaultResponse>
   <IgnoreUnresolvedVariables>true</IgnoreUnresolvedVariables>
