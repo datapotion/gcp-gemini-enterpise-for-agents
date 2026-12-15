@@ -60,6 +60,8 @@ sed -e 's/^data: //' /tmp/agentrt-run.txt | grep -v '^\s*$' | jq -rR '
   (try fromjson catch null) as $e |
   if $e == null then "RAW         \(.[0:300])"
   elif $e.error then "ERROR       \($e.error | tostring | .[0:500])"
+  elif $e.error_code or $e.errorCode then "ERROR       \($e.error_code // $e.errorCode): \($e.error_message // $e.errorMessage // $e.message)"
+  elif ($e.content == null) then "EVENT       \($e | tostring | .[0:300])"
   else ($e.content.parts // [])[] |
     if .function_call or .functionCall then (.function_call // .functionCall) as $f | "TOOL CALL   \($f.name)(\($f.args | tostring))"
     elif .function_response or .functionResponse then "TOOL RESULT \((.function_response // .functionResponse).response | tostring | .[0:300])"

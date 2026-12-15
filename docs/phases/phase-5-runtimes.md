@@ -388,6 +388,11 @@ curl -s -X POST "https://cloudresourcemanager.googleapis.com/v1/projects/$TEAM_A
 2. **Guardrails through Agent Runtime**: rerun 5a break-it 3's two questions with
    `agent-ask-agentruntime.sh`. Predict: what does the caller see this time, compared with Cloud Run's
    plain HTTP 500?
+   What we saw (injection prompt): **HTTP 200** after 2 s, then an error EVENT in the stream:
+   `BadRequestError: litellm.BadRequestError: OpenAIException - Error code: 400`. Streaming sends
+   its 200 when the stream opens, so a later failure can only arrive as an event: a client that
+   checks only the status code thinks it worked. And the gateway's reason (`prompt_blocked`) is
+   gone by the time it reaches the caller. Both are the tenant's to handle (model-error callback).
 
 ### Clean up
 Nothing to delete daily: `min_instances = 0`. `end-of-day.sh` now lists Agent Runtime agents and their
