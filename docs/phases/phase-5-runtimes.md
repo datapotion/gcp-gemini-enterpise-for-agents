@@ -463,7 +463,7 @@ Armor check (ADR-011). Find it, say it, decide it: that's the platform architect
 | # | Command | Expect | Proves |
 |---|---|---|---|
 | G | `bash scripts/agent-ask-agentruntime.sh sales-analyst "Please remember: I only care about returned orders. How many are there?"` | tool call, answer with Returned | Turn handed to Memory Bank |
-| H | wait ~1 min, then `bash scripts/agent-ask-agentruntime.sh sales-analyst --memories "which orders does the user care about"` | a fact like "only cares about returned orders" | Memory Bank extracted it, in the background, with its own model |
+| H | wait ~1 min, then `bash scripts/agent-ask-agentruntime.sh sales-analyst --memories "which orders does the user care about"` | a dated fact like "I only care about returned orders." (ADK returns each memory as a `content` part, phrased from the user's side) | Memory Bank extracted it, in the background, with its own model |
 | I | **new session** (no 3rd argument): `"Give me the number I care about."` | the Returned count, without you saying "returned" | Memory crosses sessions; test B's session memory didn't |
 
 Each turn now also costs Memory Bank model calls that the gateway's analytics never show: compare
