@@ -35,7 +35,7 @@ query() {  # class method + input JSON → :query (one JSON answer)
 
 if [ "$QUESTION" = "--sessions" ]; then
   query async_list_sessions "$(jq -n --arg u "$USER_ID" '{user_id: $u}')" \
-    | jq -r '.output.sessions[]? | "\(.id)  last update \(.lastUpdateTime // .last_update_time // "?")"'
+    | jq -r '.output.sessions[]? | "\(.id)  last update \((.lastUpdateTime // .last_update_time // "?") | if type == "number" then (floor | todate) else . end)"'
   exit 0
 fi
 

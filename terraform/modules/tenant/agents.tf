@@ -78,8 +78,11 @@ resource "google_secret_manager_secret_iam_member" "agent_reads_own_key" {
 }
 
 # Phase 5b: on Agent Runtime the agent stores its conversations in MANAGED SESSIONS, calling the
-# Sessions API as itself. sessionEditor = read/write sessions and their events; it carries no model
-# permissions, so the gateway stays the agent's only path to a model.
+# Sessions API as itself. It needs TWO roles (found by the first 5b run):
+#   sessionEditor = WRITE only: sessions.create/update/delete, sessionEvents.append
+#   sessionViewer = READ: create_session reads the new session back right away, so without it the
+#                   very first call failed with "aiplatform.sessions.get denied" (after creating it!)
+# Neither carries model permissions, so the gateway stays the agent's only path to a model.
 # Granted on the project: every agent of this tenant can read every session in it. Per-agent or
 # per-user scoping needs IAM Conditions on aiplatform.googleapis.com/sessionUserId (not in the POC).
 resource "google_project_iam_member" "agents_sessions" {
@@ -87,5 +90,13 @@ resource "google_project_iam_member" "agents_sessions" {
 
   project = var.project_id
   role    = "roles/aiplatform.sessionEditor"
+  member  = each.value
+}
+
+resource "google_project_iam_member" "agents_sessions_read" {
+  for_each = local.agent_members
+
+  project = var.project_id
+  role    = "roles/aiplatform.sessionViewer"
   member  = each.value
 }

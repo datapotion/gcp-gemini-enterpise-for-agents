@@ -26,8 +26,10 @@ must still reach models only through it, with its own identity and key.
   uploaded artifact. Entrypoint: `sales_analyst/agent_runtime.py` (`app = AdkApp(agent=root_agent)`).
 - **Gateway key**: a Secret Manager reference in `env_vars`, read at startup by `agt-sales-analyst`
   (same secret and IAM as 5a).
-- **Sessions: managed** by Agent Runtime. The agent SA gets `roles/aiplatform.sessionEditor`
-  (sessions, no model access).
+- **Sessions: managed** by Agent Runtime. The agent SA gets `roles/aiplatform.sessionEditor` (write:
+  create/update/delete, append events) **and** `roles/aiplatform.sessionViewer` (read). Editor alone
+  failed on the first run: `create_session` creates, then reads the session back, and got
+  `aiplatform.sessions.get denied`. Neither role carries model access.
 - **Who deploys**: `sa-deploy-team-a` (ADR-010) with a **custom role** `agentRuntimeDeployer`
   (`aiplatform.reasoningEngines.create/get/list/update/delete`), not `roles/aiplatform.user`, which
   would let the tenant pipeline call models directly and bypass the gateway.

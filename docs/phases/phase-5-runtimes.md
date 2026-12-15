@@ -312,7 +312,7 @@ gets into our network:
 |---|---|---|
 | Subnet `snet-team-a-agent-runtime` 10.20.16.0/28 + network attachment `na-team-a-agents` (ACCEPT_MANUAL) | team-a (`20-network`) | The door Agent Runtime plugs its interface into. Own subnet = identifiable traffic |
 | Agent Platform API in team-a | `modules/tenant` | Agent Runtime lives there. Enabling it gives no one model access |
-| `sessionEditor` for `agt-*` | `modules/tenant/agents.tf` | The agent writes its own conversation history |
+| `sessionEditor` + `sessionViewer` for `agt-*` | `modules/tenant/agents.tf` | The agent writes **and reads** its own conversation history (editor is write-only) |
 | Custom role `agentRuntimeDeployer` for `sa-deploy-team-a` | `modules/tenant/deployer.tf` | Manage agents, **not** call models (`aiplatform.user` could) |
 | Service agent: custom role `networkAttachmentUpdater` + `dns.peer` | team-a (`50-agent-delivery`) | Google plugs the interface in and peers DNS. Not `networkAdmin` (firewall rights) |
 | Entrypoint + deploy requirements | `agents/sales-analyst/` | `app = AdkApp(agent=root_agent)`; SDK added to the 5a pins |
@@ -350,7 +350,7 @@ Each question costs 2 model calls: at most 2 questions a minute.
 | # | Command | Expect | Proves |
 |---|---|---|---|
 | A | `bash scripts/agent-ask-agentruntime.sh sales-analyst "How many orders are in each status?"` | session ID, `TOOL CALL orders_by_status`, `TOOL RESULT`, `ANSWER` | Google's project → PSC-I → our private gateway → Gemini; BigQuery as the agent's SA |
-| B | rerun with **the session ID from A** as 3rd argument: `"Which of those statuses is the smallest?"` | answer from the conversation, **no** new tool call | Managed sessions keep the history |
+| B | rerun with **the session ID from A** as 3rd argument: `"What was the first question I asked you in this conversation?"` | it quotes A's question, no tool call | Managed sessions keep the history. (A data question like "which is smallest?" would re-run the tool anyway: the instruction says "for any question about orders, call the tool".) |
 | C | `bash scripts/agent-ask-agentruntime.sh sales-analyst --sessions` | A's session listed. Repeat B tomorrow: still works | Sessions survive instances (5a's were lost on restart) |
 | D | `bash scripts/agent-ask-agentruntime.sh sales-analyst "Run an egress check"` | `TOOL CALL egress_check`, internet `blocked`, gateway `reachable (HTTP 401)` | No internet from Agent Runtime; our VPC reachable through PSC-I |
 | E | the `curl` below, without a token | `401` | No anonymous access |
@@ -415,3 +415,12 @@ gets attachment-only rights, not network admin."
 - **The SDK is mid-rename** (`vertexai` → `agentplatform`, `agent_engines` → `runtimes`); the API keeps
   the old name `reasoningEngines`. The deploy script accepts both.
 - **Don't pickle an agent that reads secrets at import**: the pickled object would carry the key.
+- **`sessionEditor` can't read.** It holds only `sessions.create/update/delete` and
+  `sessionEvents.append`. The first 5b call created a session, then failed reading it back
+  (`aiplatform.sessions.get denied`). Reading needs `sessionViewer` too. Check a predefined role's
+  contents before relying on its name: `gcloud iam roles describe roles/<role>`.
+- **First 5b deploy (2026-12-15)**: SDK `google-cloud-aiplatform` 2.12.0 = module `agentplatform`,
+  `client.runtimes` (the new names). The custom deployer role was enough. Now pinned.
+- **Memory vs instruction**: with managed sessions the agent *has* the earlier answer, but still calls
+  the tool for every data question because its instruction says so. Each repeat = a BigQuery query +
+  an extra model call. Deciding when history is enough is prompt design (tenant), and a cost lever.

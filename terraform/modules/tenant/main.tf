@@ -20,8 +20,10 @@ resource "google_project_service" "this" {
     "monitoring.googleapis.com",
     "cloudtrace.googleapis.com",
     "secretmanager.googleapis.com", # Phase 5a: per-agent gateway keys
-    "aiplatform.googleapis.com",    # Phase 5b: Agent Runtime hosts agents here. Enabling the API gives
-                                    # NOBODY model access: that still needs an IAM role (agents have none).
+    "aiplatform.googleapis.com",    # Phase 5b: team-a's Agent Runtime agents are created in this project
+                                    # (billing, IAM, sessions); Google runs their compute in its own project.
+                                    # Enabling the API gives NOBODY model access: that still needs an IAM
+                                    # role (agents have none).
   ])
 
   project            = var.project_id
