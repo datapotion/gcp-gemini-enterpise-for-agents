@@ -22,7 +22,7 @@ if [ ! -x "$VENV/bin/python" ]; then
   echo ">> creating virtualenv $VENV (once)"
   python3 -m venv "$VENV"
 fi
-"$VENV/bin/pip" install -q --upgrade "google-cloud-aiplatform[agent_engines,adk]>=1.144"
+"$VENV/bin/pip" install -q --upgrade "google-cloud-aiplatform[agent_engines,adk]==2.12.0"
 echo ">> SDK installed: $("$VENV/bin/pip" show google-cloud-aiplatform | grep '^Version')"
 
 # The SDK uses Application Default Credentials (in Cloud Shell: your own identity, provided
