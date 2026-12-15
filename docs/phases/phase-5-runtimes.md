@@ -12,7 +12,7 @@ gateway**, with a key from Secret Manager.
 | **GKE** | Your own Spark-on-Kubernetes cluster | Cluster, nodes, upgrades, scaling |
 
 Order: **5.0** gateway speaks a standard API → **5a** Cloud Run → **5b** Agent Runtime → **5c** GKE
-(session tier) → comparison ADR.
+(theory only) → comparison ADR (ADR-012).
 
 ---
 
@@ -104,8 +104,10 @@ The quota is still 5 requests/minute: run `sleep 60` between groups.
 - **A blocked response must not be a 5xx.** It was a 502 at first; OpenAI-style clients retry 5xx, so
   in 5a one blocked question took the agent 43 s, consistent with retries that each re-generate (and re-bill) the answer.
   Since proxy revision 5 it is a **400**, which is not retried: the logs show a single call (ADR-008).
-- Error shapes: `RF-ResponseBlocked` uses OpenAI's `{"error":{"type","code","message"}}`; the other
-  RaiseFaults still use our flat `{"error":"prompt_blocked",...}`, to be aligned later.
+- Error shapes: since proxy revision 6 every RaiseFault uses OpenAI's
+  `{"error":{"type","code","message"}}` (revision 5 had only `RF-ResponseBlocked`; the rest were a flat
+  `{"error":"prompt_blocked",...}`). Apigee's built-in faults (bad key, quota) still answer
+  `{"fault":...}`: a FaultRule in Phase 8.
 - **One error, three tracebacks.** ADK logs a failed model call at three layers (node runner, runner
   cleanup, uvicorn) within ~0.1 s. Don't count log lines to count calls: compare timestamps (retries
   are seconds apart) or count transactions in Apigee Debug.
@@ -397,6 +399,8 @@ curl -s -X POST "https://cloudresourcemanager.googleapis.com/v1/projects/$TEAM_A
    RaiseFault uses OpenAI's nested `{"error":{"message":...}}` shape, which LiteLLM can read. The
    prompt block still uses our old flat shape, so only "Error code: 400" survives. The error SHAPE
    decides whether the reason reaches the caller: align every RaiseFault to the nested shape (ADR-008).
+   After the fix (proxy revision 6), the same prompt still gives HTTP 200 and an error event, but now
+   with the reason: `BadRequestError ... OpenAIException - Prompt blocked by platform guardrail`.
 
 ### Clean up
 Nothing to delete daily: `min_instances = 0`. `end-of-day.sh` now lists Agent Runtime agents and their
@@ -478,3 +482,76 @@ Restore afterwards.
 - Memories are scoped by **user ID and app name**: a different `user_id` sees nothing. Our script
   always uses `cli-user`.
 - Deleting the agent deletes its built-in Memory Bank too.
+
+---
+
+## 5c — The agent on GKE (theory only, not built)
+
+**Why theory only.** The pattern is close to 5a: a container, its own identity, private egress into
+team-a's VPC. A cluster adds a fee, nodes (a GPU node for Gemma) and a session or two of setup. The
+interview question is "which runtime would you pick for this client, and why?" (ADR-012), and two
+runtimes run for real give the evidence for that. This section is what you'd build and what you'd
+expect to see, so you can talk it through.
+
+### What you would build
+```
+you ──▶ internal LB ──▶ GKE Autopilot, private cluster (team-a project, vpc-team-a)
+                          ├─ namespace sales  : Deployment "sales-analyst"
+                          │     KSA sales-analyst ──Workload Identity──▶ agt-sales-analyst
+                          │     key: Secret Manager (CSI driver or read at startup)
+                          └─ namespace models : Deployment "gemma" (vLLM, GPU node, OpenAI API)
+                                        ▲
+   sales-analyst ──▶ llm.platform.internal (PSC 10.20.0.100) ──▶ Apigee ──┬──▶ Gemini (default plan)
+                                                                          └──▶ Gemma via endpoint
+                                                                               attachment → PSC service
+                                                                               attachment → internal LB
+```
+
+| You'd create | Where | Why |
+|---|---|---|
+| GKE **Autopilot** private cluster, VPC-native (pods/services on secondary ranges of a new subnet) | team-a, per-session stack `60-gke` | Autopilot bills per pod, Google runs the nodes; private = no public node IPs |
+| Kubernetes SA `sales-analyst` mapped to `agt-sales-analyst` (**Workload Identity Federation for GKE**) | team-a | Same identity as 5a/5b: the BigQuery grants and the secret's IAM don't change |
+| `pkg.dev` (Artifact Registry) in the restricted DNS zone | team-a (`30-perimeter`) | Nodes pull images through the restricted VIP; no internet (Phase 3) |
+| Gemma served by **vLLM** on a GPU node, behind an internal LB + **PSC service attachment** | team-a | vLLM speaks the OpenAI API, so the gateway calls it like any provider |
+| Apigee **endpoint attachment** + a second target (e.g. plan `team-a-oss` → Gemma) | platform (`40-gateway`, proxy) | The gateway, not the agent, picks the model: routing by plan, as in ADR-008 |
+
+The agent code doesn't change: same image as 5a, same environment variables.
+
+### What you'd expect (predictions to defend in an interview)
+| # | Test | Expect | Proves |
+|---|---|---|---|
+| A | Ask the agent a sales question | Answer via Gemini | Workload Identity + private DNS + gateway work |
+| B | Same question with the agent's key on the Gemma plan | Answer via Gemma, `x-llm-model: gemma-…` | Routing is a gateway decision; agents unchanged |
+| C | Scale the Deployment to 3 replicas, ask a follow-up | History lost on some turns | In-memory sessions break with >1 replica (same as Cloud Run); needs an external session store |
+| D | Pod with no KSA mapping calls BigQuery | `403` | Identity is per workload, not per node |
+| E | Overnight, nothing deleted | Still billed: cluster fee + the GPU node | GKE doesn't scale to zero unless you design it to; end-of-day must delete it |
+
+### Sessions and memory on GKE
+None built in. Options: ADK's `DatabaseSessionService` on Cloud SQL (you run the database), or call
+Agent Runtime's sessions and Memory Bank **as a service** from GKE/Cloud Run (needs an Agent Runtime
+instance as their home; verify current docs before proposing). Same answer for Cloud Run.
+
+### Gotchas
+- **Idle cost.** Autopilot stops node billing when no pods run, but the cluster management fee stays
+  (one cluster is covered by GKE's free tier credit) and a GPU pod with `replicas: 1` bills around the
+  clock. Scale-to-zero needs KEDA or Knative.
+- **GPU quota** is per region and starts at 0 on new projects: request it days ahead.
+- **Upgrades are yours to schedule** (release channel, maintenance windows, surge settings).
+- **Self-hosted models skip Model Armor unless they go through the gateway.** Calling Gemma's service
+  directly from the agent would bypass the guardrail, the quota and the logs: block it with a
+  NetworkPolicy so only the gateway's attachment can reach it.
+- Alternatives for "a second model": Model Garden endpoint (always-on GPU, out of scope) or Cloud Run
+  with a GPU (scale to zero, slower cold start for a big model).
+
+### Interview sound-bite
+"GKE is the runtime when the client already runs a Kubernetes platform, or needs what the managed
+runtimes don't give: self-hosted models on GPUs, sidecars, a service mesh, portability. It costs a
+platform team. With Workload Identity the agent keeps the same IAM identity as on Cloud Run or Agent
+Runtime, and because every model, including the self-hosted Gemma, sits behind the gateway, the
+guardrails and quotas don't change with the runtime."
+
+---
+
+## Runtime comparison
+See [ADR-012](../adr/012-agent-runtime-choice.md): what we measured on Cloud Run and Agent Runtime,
+GKE in theory, and a decision guide.

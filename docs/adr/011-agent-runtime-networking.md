@@ -1,6 +1,6 @@
 # ADR-011: Agents on Agent Runtime — PSC interface, managed sessions, least-privilege deploy
 
-**Status:** Proposed — 2026-12-15 (5b). Accepted once runbook 5b passes.
+**Status:** Accepted — 2026-12-15 (5b runbook passed, including memory). Runtime comparison: ADR-012.
 
 ## Context
 The same `sales-analyst` agent (ADR-009) moves to **Agent Runtime** (Gemini Enterprise Agent
