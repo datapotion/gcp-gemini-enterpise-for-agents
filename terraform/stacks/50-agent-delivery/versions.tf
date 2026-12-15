@@ -13,12 +13,22 @@ terraform {
       source  = "hashicorp/google"
       version = ">= 6.0, < 8.0"
     }
+    google-beta = {
+      source  = "hashicorp/google-beta"
+      version = ">= 6.0, < 8.0"
+    }
   }
 
   backend "gcs" {}
 }
 
 provider "google" {
+  project = var.platform_project_id
+  region  = var.region
+}
+
+# Only for google_project_service_identity (forces a service agent to exist), which is beta-only.
+provider "google-beta" {
   project = var.platform_project_id
   region  = var.region
 }

@@ -77,3 +77,11 @@ Old names still appear in code and APIs (`vertexai`, `aiplatform.googleapis.com`
 | **actAs (iam.serviceAccountUser)** | Permission to make a resource RUN AS a service account; needed to deploy Cloud Run as agt-x | Permission to schedule a job under a service user |
 | **Org policy** | Organisation-wide rules Google enforces on every request, e.g. allowed Cloud Run egress; needs an organisation | Database-level constraints nobody can bypass |
 | **jobUser vs dataViewer** | Run queries (project) vs read tables (dataset) | Warehouse usage vs table SELECT |
+| **Reasoning engine** | The API name of an Agent Runtime agent (`projects/…/reasoningEngines/<id>`); old name, still in the API | Job ID in a managed service |
+| **AdkApp** | Wrapper that turns an ADK agent into something Agent Runtime can serve (query, stream, sessions) | The entrypoint class a managed runner calls |
+| **Source-files deploy** | Upload the code; Agent Runtime builds the image and imports the module remotely | Submitting a job's code, not a built JAR |
+| **PSC interface (PSC-I)** | A Google-managed service (here Agent Runtime) gets a network interface INSIDE your VPC. Opposite direction of a PSC endpoint | A vendor's job given a NIC in your network |
+| **Network attachment** | The VPC resource that offers a subnet to PSC interfaces, with an accept list of who may plug in | A reserved, approved port in your network |
+| **DNS peering** | Lets a network in another project resolve names from YOUR private DNS zone | Sharing your internal DNS with a partner |
+| **Managed sessions** | Conversation history stored by Agent Runtime, shared by all instances, kept across restarts | State in a metastore instead of executor memory |
+| **min_instances** | Instances kept running with no traffic. Agent Runtime defaults to 1 (billed when idle); 0 = scale to zero | A cluster that never auto-terminates |

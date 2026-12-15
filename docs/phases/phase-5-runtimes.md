@@ -277,3 +277,141 @@ express, like the egress flag, belongs in org policy."
 - **`requirements.txt` was unpinned for the first build**, then pinned to the versions it printed.
   Reading them later from Cloud Logging: each line is prefixed `Step #1 - "show-versions": `, so don't
   anchor a grep with `^`.
+
+---
+
+## 5b — The same agent on Agent Runtime (ADR-011)
+
+### What you are building
+```
+you (Cloud Shell) ──access token──▶ Agent Runtime API (aiplatform, team-a)  :query / :streamQuery
+                                        │
+                     ┌──────────────────┴─────────────────────── Google-owned project ──┐
+                     │ agent "sales-analyst"  (runs as agt-sales-analyst, key from SM)   │
+                     │ managed SESSIONS ◀── stored by Agent Runtime, not in memory       │
+                     └──────┬────────────────────────────────────────────────┬──────────┘
+          PSC INTERFACE (via network attachment na-team-a-agents)     Google APIs (BigQuery)
+          DNS peering: platform.internal → team-a's private zone
+                            ▼
+   vpc-team-a: snet-team-a-agent-runtime 10.20.16.0/28 ──▶ 10.20.0.100 (PSC endpoint) ──▶ Apigee ──▶ Gemini
+```
+Same code, same identity, same key, same gateway as 5a. What changes is who runs it and how it
+gets into our network:
+
+| | 5a Cloud Run | 5b Agent Runtime |
+|---|---|---|
+| Runs in | team-a's project, Direct VPC egress into our subnet | **Google's** project; a **PSC interface** into our VPC |
+| We build | a container image (Cloud Build) | nothing: we upload **source**, Agent Runtime builds |
+| Web server | ours (`main.py`, ADK API server) | Agent Runtime's API; entrypoint `agent_runtime.py` |
+| Sessions | in memory, lost on restart (max 1 instance) | **managed**, persisted, shared by instances |
+| Internet | open until we routed all traffic through the VPC | **none**, by design |
+| Callers need | `run.invoker` + identity token | `aiplatform.reasoningEngines.query` + access token |
+| Deploy tool | `gcloud run deploy` | SDK (no gcloud command), as the same deployer |
+
+| You create | Where | Why |
+|---|---|---|
+| Subnet `snet-team-a-agent-runtime` 10.20.16.0/28 + network attachment `na-team-a-agents` (ACCEPT_MANUAL) | team-a (`20-network`) | The door Agent Runtime plugs its interface into. Own subnet = identifiable traffic |
+| Agent Platform API in team-a | `modules/tenant` | Agent Runtime lives there. Enabling it gives no one model access |
+| `sessionEditor` for `agt-*` | `modules/tenant/agents.tf` | The agent writes its own conversation history |
+| Custom role `agentRuntimeDeployer` for `sa-deploy-team-a` | `modules/tenant/deployer.tf` | Manage agents, **not** call models (`aiplatform.user` could) |
+| Service agent: custom role `networkAttachmentUpdater` + `dns.peer` | team-a (`50-agent-delivery`) | Google plugs the interface in and peers DNS. Not `networkAdmin` (firewall rights) |
+| Entrypoint + deploy requirements | `agents/sales-analyst/` | `app = AdkApp(agent=root_agent)`; SDK added to the 5a pins |
+| Deploy + ask scripts | `scripts/agent-deploy-agentruntime.sh`, `agent-ask-agentruntime.sh` | Release as the tenant; talk to it like a client |
+
+**Read before running**: [agentruntime_deploy.py](../../scripts/agentruntime_deploy.py) (every config
+key is commented) and [agent_runtime.py](../../agents/sales-analyst/sales_analyst/agent_runtime.py).
+
+### Steps
+No bootstrap change this time: the platform pipeline already has the network, IAM and API rights.
+
+**1. PR → plan → merge → approve** — expect:
+- `10-tenants`: `4 to add` (Agent Platform API, sessionEditor binding, deployer custom role + binding)
+- `20-network`: `2 to add` (subnet, network attachment)
+- `50-agent-delivery`: `4 to add` (service agent identity, custom role, 2 bindings)
+
+If an apply fails with a permission error for `sa-cloudbuild-terraform`, that's a pipeline role gap:
+note the permission, as in earlier phases.
+
+**2. No new key, no new grant.** The agent keeps its 5a identity, key and Apigee app; your
+impersonation grant on `sa-deploy-team-a` from 5a still holds. Question to think about: the gateway
+now sees one app from two runtimes. What can't its analytics tell you any more?
+
+**3. Deploy, as `sa-deploy-team-a`** (5–15 min: Agent Runtime builds an image from the source)
+```bash
+bash scripts/agent-deploy-agentruntime.sh sales-analyst
+```
+Note the SDK version it prints (to pin it, as in 5a). If it's refused naming a permission, that's
+least privilege found the honest way: note it, we add it to `agentRuntimeDeployer` and ADR-010.
+If it fails on a config key, paste the error: the SDK is mid-rename and the script accepts both names.
+
+### Proof
+Each question costs 2 model calls: at most 2 questions a minute.
+
+| # | Command | Expect | Proves |
+|---|---|---|---|
+| A | `bash scripts/agent-ask-agentruntime.sh sales-analyst "How many orders are in each status?"` | session ID, `TOOL CALL orders_by_status`, `TOOL RESULT`, `ANSWER` | Google's project → PSC-I → our private gateway → Gemini; BigQuery as the agent's SA |
+| B | rerun with **the session ID from A** as 3rd argument: `"Which of those statuses is the smallest?"` | answer from the conversation, **no** new tool call | Managed sessions keep the history |
+| C | `bash scripts/agent-ask-agentruntime.sh sales-analyst --sessions` | A's session listed. Repeat B tomorrow: still works | Sessions survive instances (5a's were lost on restart) |
+| D | `bash scripts/agent-ask-agentruntime.sh sales-analyst "Run an egress check"` | `TOOL CALL egress_check`, internet `blocked`, gateway `reachable (HTTP 401)` | No internet from Agent Runtime; our VPC reachable through PSC-I |
+| E | the `curl` below, without a token | `401` | No anonymous access |
+| F | the `testIamPermissions` call below | only the 5a pair + `aiplatform.reasoningEngines.create`/`update` | The tenant pipeline can ship agents but can't call models |
+
+Test E:
+```bash
+NAME=$(curl -s -H "Authorization: Bearer $(gcloud auth print-access-token)" \
+  "https://$REGION-aiplatform.googleapis.com/v1/projects/$TEAM_A_PROJECT_ID/locations/$REGION/reasoningEngines" \
+  | jq -r '.reasoningEngines[] | select(.displayName=="sales-analyst") | .name')
+curl -s -o /dev/null -w '%{http_code}\n' -X POST "https://$REGION-aiplatform.googleapis.com/v1/$NAME:query" -d '{}'
+```
+Test F (asks, does nothing):
+```bash
+DEPLOYER="sa-deploy-team-a@$TEAM_A_PROJECT_ID.iam.gserviceaccount.com"
+TOKEN=$(gcloud auth print-access-token --impersonate-service-account="$DEPLOYER")
+curl -s -X POST "https://cloudresourcemanager.googleapis.com/v1/projects/$TEAM_A_PROJECT_ID:testIamPermissions" \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"permissions":["run.services.create","run.services.update",
+       "aiplatform.reasoningEngines.create","aiplatform.reasoningEngines.update",
+       "aiplatform.endpoints.predict",
+       "compute.networkAttachments.update","dns.managedZones.update","secretmanager.versions.access"]}' | jq
+```
+
+### Break it on purpose
+1. **The agent loses its session rights**
+   ```bash
+   gcloud projects remove-iam-policy-binding $TEAM_A_PROJECT_ID \
+     --member="serviceAccount:agt-sales-analyst@$TEAM_A_PROJECT_ID.iam.gserviceaccount.com" \
+     --role=roles/aiplatform.sessionEditor
+   ```
+   Predict first: the ask script creates the session as **you**. Does that still work? Does the
+   question? Where does the error appear? Then restore (`add-iam-policy-binding`, same flags) or rerun
+   the apply build (drift, like 5a break-it 2).
+2. **Guardrails through Agent Runtime**: rerun 5a break-it 3's two questions with
+   `agent-ask-agentruntime.sh`. Predict: what does the caller see this time, compared with Cloud Run's
+   plain HTTP 500?
+
+### Clean up
+Nothing to delete daily: `min_instances = 0`. `end-of-day.sh` now lists Agent Runtime agents and their
+minimum. To delete the agent (sessions included):
+`curl -X DELETE -H "Authorization: Bearer $(gcloud auth print-access-token)" "https://$REGION-aiplatform.googleapis.com/v1/$NAME?force=true"`
+
+### Interview sound-bite
+"On Agent Runtime the agent runs in Google's project, so it isn't in your VPC by default. To keep a
+private LLM gateway, the platform offers a network attachment and the agent gets a Private Service
+Connect interface into the tenant VPC, with DNS peering for the gateway's private name. That's the
+opposite direction of the PSC endpoint clients use to reach Apigee. The agent keeps its own service
+account and its gateway key as a Secret Manager reference. The code ships as source, not a pickle,
+so no secret is captured at build time. Sessions are managed, so the in-memory limit of Cloud Run is
+gone. And I scope the documented roles down: the deployer gets a custom role to manage agents, not
+aiplatform.user, which would let a pipeline call models around the gateway; Google's service agent
+gets attachment-only rights, not network admin."
+
+### Gotchas
+- **Agent Runtime's default `min_instances` is 1**: an idle agent is billed. Set 0 for anything that
+  isn't production-hot.
+- **A PSC interface can't be added to an existing agent**: get it right at creation, or recreate.
+- **Reserved env var names** (`PORT`, `GOOGLE_CLOUD_PROJECT`, `GOOGLE_APPLICATION_CREDENTIALS`, `K_*`,
+  prefixes `GOOGLE_CLOUD_AGENT_ENGINE*`, `X_GOOGLE_*`) make the deploy fail. Ours are `TEAM_PROJECT_ID`
+  etc. for that reason. Secrets must be in the agent's project.
+- **The SDK is mid-rename** (`vertexai` → `agentplatform`, `agent_engines` → `runtimes`); the API keeps
+  the old name `reasoningEngines`. The deploy script accepts both.
+- **Don't pickle an agent that reads secrets at import**: the pickled object would carry the key.

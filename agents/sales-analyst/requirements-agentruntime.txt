@@ -1,0 +1,11 @@
+# SERVICE : Python dependencies for the Agent Runtime deploy (5b)
+# LAYER   : Deployment
+# WHY     : Agent Runtime builds its own image from these. Same pins as requirements.txt (5a), plus
+#           the Agent Platform SDK that provides AdkApp. The SDK is unpinned for the first build:
+#           pin it to the version the deploy prints, as we did in 5a. If pip reports a conflict
+#           with google-adk, that's the SDK's ADK range vs our pin: note both versions.
+google-cloud-aiplatform[agent_engines,adk]>=1.144
+google-adk==2.16.1
+litellm==1.113.4
+google-cloud-bigquery==3.47.2
+httpx==0.29.0

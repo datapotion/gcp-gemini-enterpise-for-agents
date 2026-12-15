@@ -50,3 +50,31 @@ resource "google_bigquery_dataset_iam_member" "deployer_edits_team_data" {
   role       = "roles/bigquery.dataEditor"
   member     = local.deployer_member
 }
+
+# Phase 5b: the deployer creates and updates AGENT RUNTIME agents (API name: reasoningEngines).
+# Why a custom role and not roles/aiplatform.user: aiplatform.user also lets you CALL MODELS
+# directly, so the tenant pipeline could bypass the gateway (no key, no quota, no Model Armor).
+# This role can manage agents and nothing else on the Agent Platform.
+# If a deploy is refused naming a permission not listed here: least privilege found the honest
+# way. Add it here and to ADR-010.
+resource "google_project_iam_custom_role" "agent_runtime_deployer" {
+  project     = var.project_id
+  role_id     = "agentRuntimeDeployer"
+  title       = "Agent Runtime deployer"
+  description = "Create, update, list and delete Agent Runtime agents. No model access."
+  permissions = [
+    "aiplatform.reasoningEngines.create",
+    "aiplatform.reasoningEngines.get",
+    "aiplatform.reasoningEngines.list",
+    "aiplatform.reasoningEngines.update",
+    "aiplatform.reasoningEngines.delete",
+  ]
+
+  depends_on = [google_project_service.this]
+}
+
+resource "google_project_iam_member" "deployer_agent_runtime" {
+  project = var.project_id
+  role    = google_project_iam_custom_role.agent_runtime_deployer.id
+  member  = local.deployer_member
+}
