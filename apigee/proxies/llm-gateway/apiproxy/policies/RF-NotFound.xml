@@ -4,7 +4,7 @@
     <Set>
       <StatusCode>404</StatusCode>
       <ReasonPhrase>Not Found</ReasonPhrase>
-      <Payload contentType="application/json" variablePrefix="@" variableSuffix="#">{"error":"not_found","message":"Use POST /v1/llm/generate"}</Payload>
+      <Payload contentType="application/json" variablePrefix="@" variableSuffix="#">{"error":{"type":"invalid_request_error","code":"not_found","message":"Use POST /v1/llm/chat/completions or /v1/llm/generate"}}</Payload>
     </Set>
   </FaultResponse>
   <IgnoreUnresolvedVariables>true</IgnoreUnresolvedVariables>
