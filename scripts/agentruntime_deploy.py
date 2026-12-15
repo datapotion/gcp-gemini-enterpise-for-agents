@@ -31,13 +31,15 @@ def method(name: str, api_mode: str, props: dict, required: list) -> dict:
 
 
 # The operations Agent Runtime exposes for an ADK agent (AdkApp). With source files we declare
-# them ourselves (a pickled object would let the SDK inspect them). Memory methods come later.
+# them ourselves (a pickled object would let the SDK inspect them).
+# async_search_memory: lets YOU look into the agent's Memory Bank for a user (runbook 5b, memory).
 CLASS_METHODS = [
     method("async_stream_query", "async_stream", {"message": S, "user_id": S, "session_id": S}, ["message", "user_id"]),
     method("async_create_session", "async", {"user_id": S}, ["user_id"]),
     method("async_list_sessions", "async", {"user_id": S}, ["user_id"]),
     method("async_get_session", "async", {"user_id": S, "session_id": S}, ["user_id", "session_id"]),
     method("async_delete_session", "async", {"user_id": S, "session_id": S}, ["user_id", "session_id"]),
+    method("async_search_memory", "async", {"user_id": S, "query": S}, ["user_id", "query"]),
 ]
 
 
@@ -91,6 +93,7 @@ def main() -> None:
             "SALES_DATASET": "team_a_sales",
             "LITELLM_LOCAL_MODEL_COST_MAP": "True",  # no internet here either: don't fetch prices
             "DEBUG_EGRESS_TOOL": "1",                # POC proof tool (agent.py); remove for prod
+            "ENABLE_MEMORY": "1",                    # Memory Bank: read + write memories (agent.py)
         },
         "psc_interface_config": {
             "network_attachment": f"projects/{a.project}/regions/{a.region}/networkAttachments/na-team-a-agents",
@@ -112,6 +115,9 @@ def main() -> None:
     print(f">> {'updating' if existing else 'creating'} {a.agent} as {a.deploy_as or 'you'} "
           f"(5-15 min: Agent Runtime builds an image from the source, then starts it)")
     if existing:
+        # A PSC interface can't be changed on an existing agent: leave it out of the update, so the
+        # update touches only what may change (code, env vars, scaling, methods).
+        config.pop("psc_interface_config")
         remote = runtimes.update(name=existing[0].api_resource.name, config=config)
     else:
         remote = runtimes.create(config=config)

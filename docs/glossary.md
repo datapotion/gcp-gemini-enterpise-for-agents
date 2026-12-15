@@ -85,3 +85,5 @@ Old names still appear in code and APIs (`vertexai`, `aiplatform.googleapis.com`
 | **DNS peering** | Lets a network in another project resolve names from YOUR private DNS zone | Sharing your internal DNS with a partner |
 | **Managed sessions** | Conversation history stored by Agent Runtime, shared by all instances, kept across restarts | State in a metastore instead of executor memory |
 | **min_instances** | Instances kept running with no traffic. Agent Runtime defaults to 1 (billed when idle); 0 = scale to zero | A cluster that never auto-terminates |
+| **Memory Bank** | Agent Runtime's long-term memory: facts about a user, extracted from conversations by a Gemini model, searchable in later sessions | A user-profile table filled by an extraction job |
+| **Session vs memory** | Session = one conversation's history; memory = facts kept across conversations | Transaction log vs a customer dimension |

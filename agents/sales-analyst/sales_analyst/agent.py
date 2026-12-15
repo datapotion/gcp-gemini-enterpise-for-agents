@@ -63,6 +63,32 @@ TOOLS = [orders_by_status]
 if os.environ.get("DEBUG_EGRESS_TOOL") == "1":  # remove before production
     TOOLS.append(egress_check)
 
+# ---- Memory (5b, Agent Runtime only: ENABLE_MEMORY=1) ------------------------------------------
+# SESSIONS remember within ONE conversation. MEMORY carries facts ACROSS conversations
+# ("this user only cares about returns"), per user. On Agent Runtime, AdkApp wires the built-in
+# Memory Bank automatically. Two pieces here:
+#   READ : PreloadMemoryTool fetches this user's memories at the start of every turn.
+#   WRITE: after each turn, the latest events go to Memory Bank, which EXTRACTS facts in the
+#          background with ITS OWN Gemini model, on Google's side: NOT through our gateway, so no
+#          gateway key, quota, token count or Model Armor check on that call (ADR-011).
+# Off on Cloud Run (5a): its in-memory memory service would forget everything on restart.
+AFTER_AGENT = None
+if os.environ.get("ENABLE_MEMORY") == "1":
+    from google.adk.tools.preload_memory_tool import PreloadMemoryTool
+
+    TOOLS.append(PreloadMemoryTool())
+
+    async def remember_latest_turn(callback_context) -> None:
+        """Send the last few events of the conversation to Memory Bank (generation runs in the background)."""
+        if hasattr(callback_context, "add_events_to_memory"):  # newer ADK: the documented way
+            await callback_context.add_events_to_memory(events=callback_context.session.events[-5:])
+        else:  # older ADK: hand over the whole session
+            ctx = callback_context._invocation_context
+            await ctx.memory_service.add_session_to_memory(ctx.session)
+        return None
+
+    AFTER_AGENT = remember_latest_turn
+
 root_agent = Agent(
     name="sales_analyst",
     model=LiteLlm(
@@ -76,6 +102,9 @@ root_agent = Agent(
     instruction=(
         "You are a sales analyst for team A. For any question about orders, call the "
         "orders_by_status tool. Answer briefly and quote the numbers you used."
+        + (" If you remember something about this user from earlier conversations (for example "
+           "which statuses they care about), take it into account." if AFTER_AGENT else "")
     ),
     tools=TOOLS,
+    after_agent_callback=AFTER_AGENT,
 )

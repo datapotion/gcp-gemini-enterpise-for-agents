@@ -30,6 +30,11 @@ must still reach models only through it, with its own identity and key.
   create/update/delete, append events) **and** `roles/aiplatform.sessionViewer` (read). Editor alone
   failed on the first run: `create_session` creates, then reads the session back, and got
   `aiplatform.sessions.get denied`. Neither role carries model access.
+- **Memory: built-in Memory Bank** (added after sessions worked). Sessions remember within one
+  conversation; memory keeps facts about a user across conversations. The agent reads memories with
+  `PreloadMemoryTool` each turn and hands its latest events to Memory Bank after each turn
+  (`after_agent_callback`). Agent SA gets `roles/aiplatform.memoryUser`. On only where
+  `ENABLE_MEMORY=1` (Agent Runtime), not on Cloud Run.
 - **Who deploys**: `sa-deploy-team-a` (ADR-010) with a **custom role** `agentRuntimeDeployer`
   (`aiplatform.reasoningEngines.create/get/list/update/delete`), not `roles/aiplatform.user`, which
   would let the tenant pipeline call models directly and bypass the gateway.
@@ -49,6 +54,15 @@ must still reach models only through it, with its own identity and key.
   when found, as in 5a.
 - Not yet observed: whether BigQuery calls from Agent Runtime go through our VPC or Google's network
   (the docs don't say). With VPC-SC enforced (ADR-006) this matters; to verify in 5b.
+
+- **Memory generation bypasses the gateway.** Memory Bank extracts facts with its own Gemini model
+  (default `gemini-3.5-flash`) and embeds them (`text-embedding-005`), called by Google's service,
+  not by our agent through Apigee. The user's words reach a model with no gateway key, no quota, no
+  token record and no Model Armor check. Accepted for the POC; in production: pin the generation
+  model in `memory_bank_config`, check whether Model Armor floor settings cover it (unverified),
+  count its cost apart
+  (Phase 8), and decide per tenant whether memory is allowed at all. Interview point: a managed
+  feature can quietly add a model path your gateway doesn't see.
 
 ## Alternatives considered
 - **No PSC-I; expose the gateway publicly** (internet-facing Apigee + key): simplest for Agent

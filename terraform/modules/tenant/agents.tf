@@ -100,3 +100,16 @@ resource "google_project_iam_member" "agents_sessions_read" {
   role    = "roles/aiplatform.sessionViewer"
   member  = each.value
 }
+
+# Phase 5b, memory: the agent reads and writes ITS user's long-term memories in Agent Runtime's
+# built-in Memory Bank. memoryUser = get/list/retrieve + create/update/delete/generate memories.
+# (aiplatform.user would NOT be enough for memories, and would add model access.)
+# Note what this does NOT cover: Memory Bank extracts memories with its own Gemini model on Google's
+# side, outside our gateway (ADR-011).
+resource "google_project_iam_member" "agents_memories" {
+  for_each = local.agent_members
+
+  project = var.project_id
+  role    = "roles/aiplatform.memoryUser"
+  member  = each.value
+}
