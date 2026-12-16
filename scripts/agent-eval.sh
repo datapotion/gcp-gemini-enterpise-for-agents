@@ -29,11 +29,17 @@ fi
 # Same pinned SDK as the deploy, plus the evaluation extra (pandas, judge client).
 "$VENV/bin/pip" install -q --upgrade "google-cloud-aiplatform[agent_engines,adk,evaluation]==2.12.0"
 
-if ! "$VENV/bin/python" -c "import google.auth; google.auth.default()" >/dev/null 2>&1; then
-  echo "!! no Application Default Credentials. Run once: gcloud auth application-default login"
+# The judge needs credentials that carry an email: a user login or a service account (CI).
+# Cloud Shell's BUILT-IN credentials come from a metadata server without one, and the SDK fails
+# with "service account info is missing 'email' field". A one-time login fixes it.
+ADC_KIND="$("$VENV/bin/python" -c "import google.auth; c, _ = google.auth.default(); print(type(c).__module__)" 2>/dev/null || echo none)"
+if [ "$ADC_KIND" = "none" ] || { [[ " $* " != *" --no-judge "* ]] && [ "${CLOUD_SHELL:-}" = "true" ] && [[ "$ADC_KIND" == *compute_engine* ]]; }; then
+  echo "!! Application Default Credentials missing or Cloud Shell built-in ($ADC_KIND)."
+  echo "   Run once: gcloud auth application-default login"
   exit 1
 fi
 
 PYTHONPATH="$ROOT/scripts" "$VENV/bin/python" -m agent_eval "$AGENT" \
   --project="$TEAM_A_PROJECT_ID" --region="$REGION" \
-  --golden="$EVAL_DIR/golden.jsonl" --thresholds="$EVAL_DIR/thresholds.json" "$@"
+  --golden="$EVAL_DIR/golden.jsonl" --thresholds="$EVAL_DIR/thresholds.json" \
+  --judge-model="$LLM_MODEL" "$@"

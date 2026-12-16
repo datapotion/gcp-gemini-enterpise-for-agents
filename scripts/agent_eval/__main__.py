@@ -38,6 +38,8 @@ def parse_args() -> argparse.Namespace:
                         help="seconds between questions: the gateway quota is 5 requests/minute")
     parser.add_argument("--only", default="", help="comma-separated case IDs, e.g. F2,S1")
     parser.add_argument("--no-judge", action="store_true", help="deterministic checks only")
+    parser.add_argument("--judge-model", default="",
+                        help="judge model ID, e.g. gemini-3.8-flash (pinned: the SDK default is retired)")
     parser.add_argument("--out", default=os.path.expanduser("~/agent-eval-runs"),
                         help="folder for the JSON record of the run")
     return parser.parse_args()
@@ -61,16 +63,17 @@ def run_cases(agent: AgentRuntimeClient, cases: list[GoldenCase], orders_by_stat
     return results
 
 
-def add_judge_scores(results: list[CaseResult], project: str, region: str, credentials) -> float | None:
+def add_judge_scores(results: list[CaseResult], project: str, region: str, credentials,
+                     judge_model_id: str) -> float | None:
     """Judge the answered, non-guardrail cases (guardrail cases are scored by code).
     Returns the mean score, or None if no score could be read (the gate then fails)."""
     answered = [result for result in results
                 if result.case.kind != "guardrail" and result.turn.answer_text]
     if not answered:
         return None
-    print(f">> judge: {len(answered)} answers to the evaluation service")
+    print(f">> judge: {len(answered)} answers to the evaluation service (judge model {judge_model_id})")
     try:
-        verdicts = judge_answers(answered, project, region, credentials)
+        verdicts = judge_answers(answered, project, region, credentials, judge_model_id)
     except Exception as error:  # report, then fail the gate
         print(f"!! judge failed: {type(error).__name__}: {str(error)[:500]}")
         return None
@@ -90,6 +93,8 @@ def add_judge_scores(results: list[CaseResult], project: str, region: str, crede
 
 def main() -> None:
     args = parse_args()
+    if not args.no_judge and not args.judge_model:  # fail before spending any agent calls
+        sys.exit("!! --judge-model is required unless --no-judge (agent-eval.sh passes LLM_MODEL)")
     credentials, _ = google.auth.default(scopes=[CLOUD_PLATFORM_SCOPE])
     http = AuthorizedSession(credentials)
 
@@ -110,7 +115,8 @@ def main() -> None:
     if args.no_judge:
         metrics["judge_quality_mean"] = "skipped"
     else:
-        metrics["judge_quality_mean"] = add_judge_scores(results, args.project, args.region, credentials)
+        metrics["judge_quality_mean"] = add_judge_scores(results, args.project, args.region,
+                                                         credentials, args.judge_model)
 
     passed, gate_checks = apply_gate(metrics, thresholds, judge_enabled=not args.no_judge,
                                      subset_run=bool(only_case_ids))

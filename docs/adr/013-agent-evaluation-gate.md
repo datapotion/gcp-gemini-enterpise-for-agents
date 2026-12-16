@@ -23,6 +23,9 @@ change.
   - LLM judge via the **Gen AI evaluation service** (`client.evals.evaluate`, a custom `LLMMetric`
     with criteria correct / grounded / in scope / concise, scored 1–5) on answered rows. Gated on the
     **mean ≥ 4.0**, because judge scores vary; a judge failure fails the gate (no silent pass).
+  - **The judge is pinned**: model by full resource name (from `LLM_MODEL`, same pin as the gateway),
+    prompt template in git (`judge.py`), asking for a JSON verdict. The SDK default judge was a
+    retired model, and its prompt builder drops the reference: never rely on judge defaults.
 - **Exit code is the gate** (0 pass, 1 fail), so CI can use the same script (7b). 7a runs it by hand
   as the developer.
 - **7b (planned)**: on a PR touching `agents/**`, deploy a candidate agent (own display name, own

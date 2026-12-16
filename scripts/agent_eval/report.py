@@ -25,8 +25,9 @@ def print_case_line(result: CaseResult) -> None:
 
 
 def print_judge_lines(results: list[CaseResult]) -> None:
+    """Score and reason per judged case; a case the judge could not score shows its error."""
     for result in results:
-        if result.judge_score is not None:
+        if result.judge_score is not None or result.judge_explanation:
             print(f"   judge {result.case.case_id:3} {result.judge_score}  "
                   f"{(result.judge_explanation or '')[:JUDGE_PREVIEW_CHARS]}")
 

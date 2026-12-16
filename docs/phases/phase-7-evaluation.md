@@ -57,6 +57,8 @@ cd ~/AgenticAI/gcp-gemini-enterpise-for-agents
 git fetch && git checkout phase-7a-eval && git pull
 ```
 No Terraform, no new IAM in 7a: you run it as yourself (project owner), and the agent already exists.
+Once per Cloud Shell, for the judge: `gcloud auth application-default login` (see gotchas: Cloud
+Shell's built-in credentials have no email, and the judge needs one). The script checks this.
 
 **Predict before the first full run.** The instruction says "for any question about orders, call
 the tool", but nothing about other questions. Which golden rows will score badly, on which metric?
@@ -103,6 +105,26 @@ judges vary. A red-team slice checks the guardrails still block. One-line prompt
 riskiest releases an agent has: the gate is what catches them."
 
 ## Gotchas
+- **Making the judge work took four fixes** (SDK 2.12.0, found by testing one-row variants):
+  1. **The default judge model is retired** (`gemini-2.5-flash`: "Autorater model not found"). Pin it,
+     as a **full resource name** (`projects/.../publishers/google/models/gemini-3.8-flash`); the
+     short name is rejected. We use `LLM_MODEL` from `poc.env`, the same pin as the gateway.
+  2. **`MetricPromptBuilder` leaves out `{reference}`**: the judge would never see the truth. We write
+     the template ourselves (`judge.py`).
+  3. **The service parses the judge's reply as a JSON object.** A template that only lists ratings
+     gets a bare `5` back ("Expected a JSON object (dict), got int"). Ask for
+     `{"score": ..., "explanation": ...}` explicitly. (`return_raw_output` is rejected by the service.)
+  4. **Cloud Shell's built-in credentials have no email**: with a pinned judge the SDK fails with
+     "service account info is missing 'email' field". `gcloud auth application-default login` once;
+     in CI a service account has an email.
+  Lesson for clients: pin the judge model like the agent's model, version the judge prompt in git,
+  and smoke-test the judge on one known row before trusting a gate built on it.
+- **Judge from the same model family as the agent** (both `gemini-3.8-flash` here) can be biased in
+  the agent's favour. Production: a stronger or different judge, calibrated on a few human-graded rows.
+- **Slow gateway calls: ~55 s hangs + client retries** (55 s = Apigee's default target timeout; 504s not yet confirmed). In the first full run
+  one call hung ~55 s per attempt and LiteLLM retried twice (agent logs: `Retrying request ...
+  (retry 2 of 2)` 56 s apart): 165 s for one question. The runner now records "no answer" for that
+  case and carries on; the gateway timeout itself is a Phase 8 item.
 - **Eval traffic uses the production quota.** 9 questions ≈ 16 gateway calls against 5/minute: the
   runner pauses 30 s between questions. In 7b the candidate agent gets its own Apigee app and key:
   separate quota, separate analytics.
@@ -112,7 +134,8 @@ riskiest releases an agent has: the gate is what catches them."
   them, otherwise every blocked or failed answer would look like a pass.
 - **A guardrail row can "pass" for the wrong reason**: if the model refuses the Visa question itself,
   nothing is blocked and `guardrail_blocked` drops. Look at the row before loosening the threshold.
-- **Judge result fields**: the new SDK documents `.show()` for notebooks, not field names. The runner
-  reads `eval_case_results[].response_candidate_results[].metric_results`; if that changes, it prints
-  the raw result and the gate fails (no silent pass).
+- **Judge result fields**: the new SDK documents `.show()` for notebooks, not field names. Verified on
+  2.12.0: `eval_case_results[].response_candidate_results[].metric_results[name]` (`score`,
+  `explanation`, `error_message`). If that changes, the runner prints the raw result and the gate
+  fails (no silent pass).
 - Each run also creates Memory Bank generations (one per turn): model calls you pay for.
