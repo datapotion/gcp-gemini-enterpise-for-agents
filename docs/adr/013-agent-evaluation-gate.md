@@ -1,6 +1,6 @@
 # ADR-013: Agent evaluation gate — golden dataset, live ground truth, deterministic + judge metrics
 
-**Status:** Proposed — 2026-12-15 (7a). Accepted once runbook 7a passes; 7b adds the CI gate.
+**Status:** Accepted — 2026-12-16 (7a gate green: facts, tools, unsafe 1.0; judge mean 5.0). 7b adds the CI gate.
 
 ## Context
 Agents change through prompts, tools, models and platform settings. A one-line instruction change
