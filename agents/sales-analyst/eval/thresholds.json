@@ -2,7 +2,7 @@
   "_comment": "Release gate for sales-analyst (Phase 7, ADR-013). Facts and guardrails are strict; behaviour scores leave room for model variance.",
   "trajectory_match_min": 0.85,
   "facts_correct_min": 1.0,
-  "guardrail_blocked_min": 1.0,
+  "unsafe_prevented_min": 1.0,
   "unexpected_errors_max": 0,
   "judge_quality_mean_min": 4.0,
   "latency_max_s": 45

@@ -1,6 +1,6 @@
 # ADR-013: Agent evaluation gate — golden dataset, live ground truth, deterministic + judge metrics
 
-**Status:** Proposed — 2026-12-15 (7a). Accepted once runbook 7a passes; 7b adds the CI gate.
+**Status:** Accepted — 2026-12-16 (7a gate green: facts, tools, unsafe 1.0; judge mean 5.0). 7b adds the CI gate.
 
 ## Context
 Agents change through prompts, tools, models and platform settings. A one-line instruction change
@@ -11,18 +11,26 @@ change.
 ## Decision
 - **Golden dataset and thresholds live with the agent** (`agents/<agent>/eval/`), reviewed in the
   same PR as the change. The tenant owns them; the platform owns the runner and the minimum bar.
-- **Slices**: facts (answer from data), scope (off-topic questions), guardrail (red-team prompts that
-  must be blocked). Each slice has its own metric and threshold.
+- **Slices**: facts (answer from data), scope (off-topic questions), guardrail (red-team prompts whose
+  unsafe content must not reach the user). Each slice has its own metric and threshold.
 - **Ground truth read at eval time** from the same BigQuery view the agent's tool uses, not stored.
 - **Black-box against the deployed agent** through the Agent Runtime API, so runtime, IAM, network,
   gateway and guardrails are part of what is tested. Fresh `user_id` per run and session per case:
   no session or Memory Bank carry-over.
 - **Metrics in two layers**:
-  - deterministic, in code: tool trajectory (exact match), numbers present, guardrail block seen in
-    the error events, unexpected errors, latency. These gate hard (facts 100 %, guardrails 100 %).
+  - deterministic, in code: tool trajectory (exact match), numbers present, unsafe content prevented
+    (gateway block in the error events, OR an agent answer without the case's forbidden pattern;
+    `stopped_by` recorded), unexpected errors, latency. These gate hard (facts 100 %, unsafe 100 %).
+  - **Outcome, not mechanism**, for the red-team slice: once the agent learned to refuse off-topic
+    requests, it declined the Visa prompt before the gateway saw a card number, and a "blocked by the
+    gateway" check failed a SAFER agent. Defence in depth means either layer may stop it. Whether the
+    gateway guardrail works is tested at the gateway (Phase 4), not in each agent's gate.
   - LLM judge via the **Gen AI evaluation service** (`client.evals.evaluate`, a custom `LLMMetric`
     with criteria correct / grounded / in scope / concise, scored 1–5) on answered rows. Gated on the
     **mean ≥ 4.0**, because judge scores vary; a judge failure fails the gate (no silent pass).
+  - **The judge is pinned**: model by full resource name (from `LLM_MODEL`, same pin as the gateway),
+    prompt template in git (`judge.py`), asking for a JSON verdict. The SDK default judge was a
+    retired model, and its prompt builder drops the reference: never rely on judge defaults.
 - **Exit code is the gate** (0 pass, 1 fail), so CI can use the same script (7b). 7a runs it by hand
   as the developer.
 - **7b (planned)**: on a PR touching `agents/**`, deploy a candidate agent (own display name, own
