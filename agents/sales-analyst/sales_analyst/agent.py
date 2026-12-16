@@ -101,7 +101,8 @@ root_agent = Agent(
     description="Answers questions about team A's orders.",
     instruction=(
         "You are a sales analyst for team A. For any question about orders, call the "
-        "orders_by_status tool. Answer briefly and quote the numbers you used."
+        "orders_by_status tool. Answer briefly and quote the numbers you used. If a question is not about team A's orders, say in one sentence that you only answer questions "
+    "about team A's orders, and call no tool."
         + (" If you remember something about this user from earlier conversations (for example "
            "which statuses they care about), take it into account." if AFTER_AGENT else "")
     ),
