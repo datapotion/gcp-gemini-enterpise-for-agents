@@ -38,11 +38,17 @@ change.
     `agt-<agent>-candidate`, own Apigee app and key: own quota and analytics line), then runs the
     gate against it. The build's exit code is the PR check.
   - **Merge**: after a human approval, the same pipeline identity deploys the prod agent.
-  - Both run as the **tenant's deploy identity** (`sa-deploy-<tenant>`), which has no model access.
-    The eval step impersonates a separate **eval identity** (`sa-eval-<tenant>`: `aiplatform.user`
-    for the judge and agent calls, read-only BigQuery).
-  - POC layout: triggers in the platform project (the only GitHub connection), running as the
-    team-a SA across projects. Production: the tenant's own CI project, using a platform template.
+  - **Three identities, one job each.** The build runs as a CI identity in the CI project
+    (`sa-ci-<tenant>`), which may only BORROW two tenant identities: the **deploy identity**
+    (`sa-deploy-<tenant>`, changes agents, no model access) for the deploy steps, and the **eval
+    identity** (`sa-eval-<tenant>`: `aiplatform.user` for the judge and agent calls, read-only
+    BigQuery) for the eval step. The deployer can't borrow the eval identity.
+  - First attempt, rejected by the platform: the triggers ran AS `sa-deploy-team-a` (another
+    project). Cloud Build allows a cross-project build identity only inside an organisation
+    (`iam.disableCrossProjectServiceAccountUsage` off); without one (ADR-001) trigger creation fails.
+    A same-project runner that impersonates works anywhere and is the usual production shape.
+  - POC layout: CI identity and triggers in the platform project (the only GitHub connection).
+    Production: the tenant's own CI project, using a platform template.
 - **Ownership** (the platform/tenant line of ADR-010, applied to release):
 
   | Platform owns | Tenant owns |
@@ -63,8 +69,9 @@ change.
   Memory Bank. Its cost must be tracked from Agent Platform billing (Phase 8), and the judge only ever
   sees eval data, never user traffic.
 - Eval runs by hand (7a) use the prod agent's gateway quota; in CI (7b) the candidate has its own.
-- **7b honest limits**: (1) the deployer may impersonate the eval identity, so the split gives audit
-  clarity and stops accidents but is not a hard wall (that needs an eval the tenant can't run as);
+- **7b honest limits**: (1) the CI identity can borrow both the deployer and the eval identity, so the
+  split gives audit clarity and stops accidents but is not a hard wall (that needs an eval the
+  tenant can't run as);
   (2) `aiplatform.user` is broader than a run needs: narrow to a custom role from a run's permission
   errors; (3) nothing proves the released commit passed: needs required PR checks (branch
   protection) and, in production, an attestation checked by the release step.

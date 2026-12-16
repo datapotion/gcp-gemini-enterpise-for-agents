@@ -10,7 +10,7 @@
 #           It can NOT: change networks or firewall rules, create service accounts, grant IAM,
 #           read secrets, or touch any other project. Those stay with the platform.
 #
-#           Who may act as it: the tenant's CI (its Cloud Build trigger runs as this SA). In the POC
+#           Who may act as it: the tenant's CI identity sa-ci-<tenant> borrows it (Phase 7b). In the POC
 #           you impersonate it, granted by hand like in Phase 1, so no email ends up in git.
 #           GAP (break-it test): IAM can't control deploy FLAGS, so this identity can still deploy
 #           with --vpc-egress=private-ranges-only. With an organisation, the org policy

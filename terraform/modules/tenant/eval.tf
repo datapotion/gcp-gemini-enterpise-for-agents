@@ -8,14 +8,14 @@
 #           deploy identity must never have (ADR-010). So it is a SEPARATE identity:
 #             sa-deploy-<tenant>  can change agents,  can't call models
 #             sa-eval-<tenant>    can call models,    isn't used to deploy (see GAP below)
-#           Who may act as it: only the deploy identity (the tenant's pipeline), by impersonation,
-#           for the eval step. In the POC you can also impersonate it by hand (granted with gcloud,
-#           so no email ends up in git).
-#           HONEST LIMIT: the deployer may impersonate this identity, so it can REACH model access in
-#           two steps. The split still buys audit clarity (logs name the eval identity for every
-#           judge call) and stops accidents, but it is not a hard wall. A hard wall = the eval runs
-#           under an identity the tenant pipeline can't borrow (a platform-run eval service, or a
-#           separate build whose trigger runs as sa-eval).
+#           Who may act as it: the tenant's CI identity (sa-ci-<tenant>, granted in bootstrap/
+#           agent_cicd.tf) for the eval step, and you by hand in the POC (granted with gcloud, so no
+#           email ends up in git). NOT the deployer: the deploy identity can't reach a model, even
+#           in two steps.
+#           HONEST LIMIT: the CI identity can borrow BOTH the deployer and this one, so whoever controls
+#           the pipeline's code still reaches model access. The split buys audit clarity (logs name the
+#           eval identity for every judge call) and stops accidents; a hard wall = an eval the tenant
+#           pipeline can't run as (a platform-run eval service).
 #           GAP (least privilege, follow-up): roles/aiplatform.user is broad. It covers the judge
 #           and calling agents, but also creating agents and other Agent Platform resources. The
 #           next step is a custom role with only what a run uses, found the honest way: from the
@@ -50,11 +50,4 @@ resource "google_bigquery_dataset_iam_member" "eval_reads_team_data" {
   dataset_id = google_bigquery_dataset.sales.dataset_id
   role       = "roles/bigquery.dataViewer"
   member     = local.eval_member
-}
-
-# The tenant's pipeline (running as the deployer) borrows this identity for the eval step only.
-resource "google_service_account_iam_member" "deployer_impersonates_eval" {
-  service_account_id = google_service_account.eval.name
-  role               = "roles/iam.serviceAccountTokenCreator"
-  member             = local.deployer_member
 }

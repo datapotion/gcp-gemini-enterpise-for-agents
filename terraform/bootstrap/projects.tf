@@ -35,6 +35,7 @@ locals {
     "secretmanager.googleapis.com",  # Cloud Build's GitHub connection stores its token here
     "logging.googleapis.com",
     "monitoring.googleapis.com",
+    "iamcredentials.googleapis.com", # Phase 7b: the agent pipeline borrows team-a identities (impersonation)
   ]
   team_a_apis = [
     "iam.googleapis.com",

@@ -1,8 +1,8 @@
 # SERVICE : Cloud Build (build config) — Agent Runtime + Gen AI evaluation service
 # LAYER   : Deployment — agent release gate, PR side (Phase 7b, ADR-013)
 # WHY     : Runs on every PR that touches the agent (trigger in terraform/bootstrap/agent_cicd.tf),
-#           as team-a's deploy identity (sa-deploy-team-a):
-#             1. deploy the PR's code as the CANDIDATE agent  <agent>-candidate
+#           as team-a's CI identity (sa-ci-team-a), which only BORROWS team-a's identities:
+#             1. deploy the PR's code as the CANDIDATE agent  <agent>-candidate, as sa-deploy-team-a
 #                (own identity agt-<agent>-candidate, own gateway key: own quota and analytics)
 #             2. run the eval gate against the candidate, as the EVAL identity (sa-eval-team-a,
 #                impersonated): agent calls, BigQuery truth and the judge's model calls
@@ -21,8 +21,8 @@ steps:
       - -c
       - |
         set -euo pipefail
-        # The build already runs AS the deployer: no impersonation (DEPLOY_AS="").
-        DEPLOY_AS="" bash scripts/agent-deploy-agentruntime.sh ${_AGENT} candidate
+        # DEPLOY_AS left at its default: the script impersonates sa-deploy-team-a.
+        bash scripts/agent-deploy-agentruntime.sh ${_AGENT} candidate
 
   - id: eval-gate
     name: python:3.12
