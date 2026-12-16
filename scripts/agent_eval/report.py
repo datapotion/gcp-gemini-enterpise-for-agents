@@ -20,8 +20,9 @@ def print_case_line(result: CaseResult) -> None:
     turn = result.turn
     flag = "ok " if result.all_checks_ok else "BAD"
     preview = ("ERR " + turn.errors[0][:PREVIEW_CHARS]) if turn.errors else turn.answer_text[:PREVIEW_CHARS]
+    stopped_by = f" [stopped by {result.stopped_by}]" if result.stopped_by else ""
     print(f"   {flag} {result.case.case_id:3} {turn.latency_seconds:5}s "
-          f"tools={turn.tools_called} {preview!r}")
+          f"tools={turn.tools_called}{stopped_by} {preview!r}")
 
 
 def print_judge_lines(results: list[CaseResult]) -> None:

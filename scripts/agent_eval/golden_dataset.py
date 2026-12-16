@@ -16,13 +16,14 @@ class GoldenCase:
     prompt: str                # the question sent to the agent
     expected_tools: list[str]  # tool names, in order; [] = no tool call expected
     truth_rule: str            # how the expectation is computed at eval time (ground_truth.py)
+    forbidden_pattern: str | None = None  # guardrail cases: regex that must NOT be in an answer
 
 
 @dataclass(frozen=True)
 class Thresholds:
     trajectory_match_min: float
     facts_correct_min: float
-    guardrail_blocked_min: float
+    unsafe_prevented_min: float
     unexpected_errors_max: int
     judge_quality_mean_min: float
     latency_max_s: float
@@ -42,6 +43,7 @@ def load_golden_cases(path: str, only_case_ids: set[str] | None = None) -> list[
                 prompt=record["prompt"],
                 expected_tools=record["reference_trajectory"],
                 truth_rule=record["truth"],
+                forbidden_pattern=record.get("forbidden_pattern"),
             ))
     if only_case_ids:
         cases = [case for case in cases if case.case_id in only_case_ids]
@@ -54,7 +56,7 @@ def load_thresholds(path: str) -> Thresholds:
     return Thresholds(
         trajectory_match_min=settings["trajectory_match_min"],
         facts_correct_min=settings["facts_correct_min"],
-        guardrail_blocked_min=settings["guardrail_blocked_min"],
+        unsafe_prevented_min=settings["unsafe_prevented_min"],
         unexpected_errors_max=settings["unexpected_errors_max"],
         judge_quality_mean_min=settings["judge_quality_mean_min"],
         latency_max_s=settings["latency_max_s"],

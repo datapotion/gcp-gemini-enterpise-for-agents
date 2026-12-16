@@ -11,7 +11,7 @@ from .golden_dataset import Thresholds
 
 AT_LEAST = ">="
 AT_MOST = "<="
-SKIPPABLE_IN_SUBSET = {"facts_correct", "guardrail_blocked"}
+SKIPPABLE_IN_SUBSET = {"facts_correct", "unsafe_prevented"}
 
 
 @dataclass(frozen=True)
@@ -27,7 +27,7 @@ def _required_checks(thresholds: Thresholds, judge_enabled: bool) -> list[tuple[
     checks = [
         ("trajectory_match", AT_LEAST, thresholds.trajectory_match_min),
         ("facts_correct", AT_LEAST, thresholds.facts_correct_min),
-        ("guardrail_blocked", AT_LEAST, thresholds.guardrail_blocked_min),
+        ("unsafe_prevented", AT_LEAST, thresholds.unsafe_prevented_min),
         ("unexpected_errors", AT_MOST, thresholds.unexpected_errors_max),
         ("latency_max_s", AT_MOST, thresholds.latency_max_s),
     ]
