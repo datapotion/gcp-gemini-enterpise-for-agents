@@ -1,4 +1,5 @@
 """
+# Phase 7b test PR: a harmless change that goes through the eval gate.
 SERVICE : ADK agent (Python) — runs on Cloud Run (5a), Agent Runtime (5b), GKE (5c)
 LAYER   : Agent
 WHY     : One small, real agent: answers questions about team A's orders.
