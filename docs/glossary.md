@@ -91,3 +91,8 @@ Old names still appear in code and APIs (`vertexai`, `aiplatform.googleapis.com`
 | **Workload Identity Federation for GKE** | A Kubernetes service account acts as a Google IAM identity: no key files in pods | Each job runs as its own service account |
 | **vLLM** | Open-source server for running models (e.g. Gemma) on GPUs, with an OpenAI-compatible API | A query engine you host yourself |
 | **Endpoint attachment** (Apigee) | Lets Apigee reach a private backend in your VPC through a PSC service attachment | A private link from the gateway to your service |
+| **Golden dataset** | Fixed test questions with the expected behaviour (tools, facts, refusal), kept in git with the agent | Data-quality test cases |
+| **LLM judge** (autorater) | A model that scores another model's answer against written criteria | An automated reviewer with a checklist |
+| **Trajectory** | The tools an agent called, in order, to reach its answer; scored by exact / in-order / any-order match, precision, recall | The lineage of a query result |
+| **Release gate** | Thresholds an agent must meet before it is promoted; the eval's exit code stops the pipeline | A failing dbt test that blocks the deploy |
+| **Adaptive rubric** | Evaluation-service metric where the judge writes pass/fail checks for each prompt, then grades against them; score = pass rate | Test cases generated per input |
