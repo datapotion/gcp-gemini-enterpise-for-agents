@@ -173,10 +173,11 @@ Prod changes only after merge **and** a human approval, the same pattern as Terr
 ```
 PR touching agents/sales-analyst/**                    merge to master
       │  trigger agent-sales-analyst-eval-on-pr            │  trigger agent-sales-analyst-release-on-merge
-      │  runs as sa-deploy-team-a (team-a's pipeline)      │  runs as sa-deploy-team-a
+      │  runs as sa-ci-team-a (platform project)           │  runs as sa-ci-team-a
       ▼                                                    ▼
- 1. deploy sales-analyst-candidate                    1. waits for Approve (Cloud Build → History)
-    as agt-sales-analyst-candidate, own gateway key   2. deploy prod sales-analyst
+ 1. deploy sales-analyst-candidate,                   1. waits for Approve (Cloud Build → History)
+    borrowing sa-deploy-team-a; the candidate         2. deploy prod sales-analyst,
+    runs as agt-sales-analyst-candidate, own key         borrowing sa-deploy-team-a
  2. agent-eval.sh against the candidate,
     as sa-eval-team-a (impersonated)
  3. exit code → PR check: red = don't merge
@@ -185,16 +186,17 @@ PR touching agents/sales-analyst/**                    merge to master
 | You create | Where | Why |
 |---|---|---|
 | `sales-analyst-candidate` in `agents` → `agt-sales-analyst-candidate` + secret | team-a (`stacks/10-tenants`) | Candidate traffic has its own identity in logs, its own quota and analytics line: a broken candidate can't use up prod's quota |
-| `sa-eval-team-a`: `aiplatform.user`, BigQuery read; the deployer may impersonate it | team-a (`modules/tenant/eval.tf`) | The judge needs DIRECT model access; the deploy identity must not have it (ADR-010) |
+| `sa-eval-team-a`: `aiplatform.user`, BigQuery read. The deployer can NOT borrow it | team-a (`modules/tenant/eval.tf`) | The judge needs DIRECT model access; the deploy identity must not have it (ADR-010) |
 | Apigee app `team-a-sales-analyst-candidate` + key in its secret | `apigee-onboard-team.sh` | Same per-agent key model as 5a |
-| Triggers 3 and 4; Cloud Build may run as `sa-deploy-team-a` (cross-project) | platform (`bootstrap/agent_cicd.tf`) | Pipelines don't create their own triggers or grant themselves identities |
+| `sa-ci-team-a` (the build runs as it; it may only borrow `sa-deploy-team-a` and `sa-eval-team-a`) + triggers 3 and 4 | platform (`bootstrap/agent_cicd.tf`) | Pipelines don't create their own identities or triggers. Same-project runner: works without an organisation (see gotchas) |
 | `cloudbuild/agent-eval.yaml`, `cloudbuild/agent-release.yaml` | repo | The two pipelines |
 | `--variant candidate` (deploy), `EVAL_TARGET` / `EVAL_RUN_AS` (eval) | scripts | Same source and golden data, different target and identity |
 
 **Who owns what** (ADR-013): the platform owns the identities, the pipeline template, the runner and
 the safety floor; team-a owns the agent, its golden data, its thresholds above the floor, and approves
 its own releases. In the POC the triggers sit in the platform project (our only GitHub connection),
-but run as team-a's identity, so they can only do what team-a may do.
+and everything they do in team-a is done AS team-a's identities (borrowed), so they can only do
+what team-a may do.
 
 ### Steps
 **Order matters**: the agent triggers must not exist before the identities they use.
@@ -222,8 +224,23 @@ EVAL_TARGET=sales-analyst-candidate EVAL_RUN_AS="$EVAL_SA" \
 
 **4. The triggers** (human, bootstrap):
 ```bash
-cd terraform/bootstrap && terraform plan    # expect 4 to add: 2 triggers, token creator, log writer
+cd terraform/bootstrap && terraform plan    # expect 7 to add: iamcredentials API, sa-ci-team-a, its log
+                                            # writer, 2 "borrow" grants, 2 triggers. (After the first
+                                            # attempt: also 2 to destroy, the old cross-project grants.)
 terraform apply
+```
+
+**After the first (failed) attempt** (2026-12-16): the fix came as a second PR. Its plan for
+`10-tenants` shows **1 to destroy** (the deployer may no longer borrow the eval identity); merge and
+approve it before the bootstrap apply. Then remove the grants made by hand while debugging. The first
+one is broad: it lets Cloud Build mint tokens for EVERY service account in team-a.
+```bash
+PLATFORM_NUMBER=$(gcloud projects describe $PLATFORM_PROJECT_ID --format='value(projectNumber)')
+gcloud projects remove-iam-policy-binding $TEAM_A_PROJECT_ID \
+  --member="serviceAccount:service-${PLATFORM_NUMBER}@gcp-sa-cloudbuild.iam.gserviceaccount.com" \
+  --role=roles/iam.serviceAccountTokenCreator
+gcloud iam service-accounts remove-iam-policy-binding "sa-deploy-team-a@$TEAM_A_PROJECT_ID.iam.gserviceaccount.com" \
+  --project=$TEAM_A_PROJECT_ID --member="user:$(gcloud config get-value account)" --role=roles/iam.serviceAccountUser
 ```
 
 ### Proof
@@ -253,13 +270,19 @@ its golden data and its release decision."
 
 ### Gotchas
 - **This PR doesn't run the agent pipeline**: the triggers are created afterwards (step 4).
-- **The identity split is not a hard wall.** The deployer may impersonate `sa-eval-team-a`, so it can
-  reach model access in two steps. It buys audit clarity and stops accidents; a hard wall needs an
-  eval the tenant can't run as (a platform-run eval service). `aiplatform.user` on the eval identity is
+- **The identity split is not a hard wall.** The deployer can't reach a model, but the CI identity can
+  borrow both the deployer and the eval identity, so whoever controls the pipeline code can. It buys
+  audit clarity and stops accidents; a hard wall needs an eval the tenant can't run as (a platform-run
+  eval service). `aiplatform.user` on the eval identity is
   also broader than a run needs: narrowing it is the least-privilege follow-up (modules/tenant/eval.tf).
-- **Cross-project service account**: the build runs in the platform project as a team-a SA. Without
-  an organisation nothing forbids it; with one, `iam.disableCrossProjectServiceAccountUsage` must
-  allow it (or the tenant gets its own CI project, the production layout).
+- **First attempt failed: a trigger can't run as another project's service account without an
+  organisation.** Creating the triggers as `sa-deploy-team-a` (team-a) in the platform project failed
+  with "user does not have impersonation permission on the trigger service account", even with you
+  as owner, `serviceAccountUser` granted, and token creator for Cloud Build's service agent on the SA
+  and on the project. Cloud Build's docs: cross-project build identities need the project in an
+  organisation, with `iam.disableCrossProjectServiceAccountUsage` off. We have none (ADR-001). Fix:
+  a same-project runner (`sa-ci-team-a`) that impersonates the team-a identities, which works anywhere
+  and is the usual production shape anyway. Clean-up of the manual grants from that attempt: below.
 - Two agents now share the `/28` attachment subnet (12 usable IPs): fine at `max_instances 1`.
 - Each PR costs one Agent Runtime build (5–15 min) plus an eval (~7 min) plus judge and Memory Bank
   model calls.

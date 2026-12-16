@@ -8,8 +8,8 @@
 #
 # Usage:  bash scripts/agent-deploy-agentruntime.sh sales-analyst
 #         bash scripts/agent-deploy-agentruntime.sh sales-analyst candidate   (Phase 7b: sales-analyst-candidate)
-#         DEPLOY_AS="" bash scripts/agent-deploy-agentruntime.sh sales-analyst   (deploy as yourself;
-#                           in CI the build already runs as the deployer, so CI passes DEPLOY_AS="")
+#         DEPLOY_AS="" bash scripts/agent-deploy-agentruntime.sh sales-analyst   (deploy as yourself)
+#         In CI (7b) the build runs as sa-ci-team-a and borrows sa-deploy-team-a: the default.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
