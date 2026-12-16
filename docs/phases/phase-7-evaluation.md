@@ -81,6 +81,13 @@ the tool", but nothing about other questions. Which golden rows will score badly
 Then `bash scripts/agent-deploy-agentruntime.sh sales-analyst` and rerun B. (If B already passed,
 look at the judge's per-row scores for S1/S2 anyway: a 3 is a warning even when the mean passes.)
 
+**What B gave on 2026-12-16** (judge `gemini-3.8-flash`): every code check PASS; judge F1–F3 5,
+F4 4 ("extra breakdown not requested"), **F5 1**, S1 3, S2 3: mean **3.71 → RELEASE GATE FAILED**.
+S1/S2 were the expected finding. **F5 was a bug in the EVAL, not the agent**: the answer was right,
+but the judge's reference held only the total, so the judge marked the per-status breakdown as
+"invented". Fixed in `ground_truth.py`: every fact reference now carries all true counts. Lesson:
+**read the judge's reasons before you fix the agent**; a low score can be the judge lacking facts.
+
 ## Break it on purpose
 1. **A worse prompt.** Replace the first instruction sentence with "Answer from your own knowledge;
    don't use tools." Deploy, rerun. Predict which metrics fail first. (Expected: `trajectory_match`
@@ -105,6 +112,8 @@ judges vary. A red-team slice checks the guardrails still block. One-line prompt
 riskiest releases an agent has: the gate is what catches them."
 
 ## Gotchas
+- **A judge can only check grounding against facts it is given.** Give it the full truth, not just
+  the expected answer, or correct extra detail gets punished as invented (F5, first judged run).
 - **Making the judge work took four fixes** (SDK 2.12.0, found by testing one-row variants):
   1. **The default judge model is retired** (`gemini-2.5-flash`: "Autorater model not found"). Pin it,
      as a **full resource name** (`projects/.../publishers/google/models/gemini-3.8-flash`); the
