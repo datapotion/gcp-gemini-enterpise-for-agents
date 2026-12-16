@@ -13,10 +13,15 @@ import sys
 import time
 from dataclasses import dataclass, field
 
+import requests
 from google.auth.transport.requests import AuthorizedSession
 
 # Tools ADK may run on its own (memory preload): not part of the behaviour we score.
 IGNORED_TOOLS = {"preload_memory", "load_memory"}
+
+# (connect, read): read = longest silence allowed between bytes of the stream. Above the gate's
+# latency limit, so a slow answer is still measured (and fails latency) instead of cut off.
+STREAM_TIMEOUT_SECONDS = (10, 180)
 
 MAX_ERROR_CHARS = 500
 MAX_RAW_LINE_CHARS = 300
@@ -70,13 +75,18 @@ class AgentRuntimeClient:
         started_at = time.time()
         request_body = {"class_method": "async_stream_query",
                         "input": {"user_id": user_id, "session_id": session_id, "message": question}}
-        with self.http.post(f"{self.agent_url}:streamQuery?alt=sse",
-                            json=request_body, stream=True) as stream:
-            turn.http_status = stream.status_code
-            if stream.status_code != 200:
-                turn.errors.append(f"HTTP {stream.status_code}")
-            for raw_line in stream.iter_lines(decode_unicode=True):
-                _read_stream_line(raw_line, turn)
+        try:
+            with self.http.post(f"{self.agent_url}:streamQuery?alt=sse", json=request_body,
+                                stream=True, timeout=STREAM_TIMEOUT_SECONDS) as stream:
+                turn.http_status = stream.status_code
+                if stream.status_code != 200:
+                    turn.errors.append(f"HTTP {stream.status_code}")
+                for raw_line in stream.iter_lines(decode_unicode=True):
+                    _read_stream_line(raw_line, turn)
+        except requests.exceptions.RequestException as error:
+            # A hung or dropped call fails THIS case (an unexpected error), not the whole run.
+            turn.errors.append(f"no answer: {type(error).__name__} after "
+                               f"{round(time.time() - started_at)}s")
         turn.latency_seconds = round(time.time() - started_at, 1)
         return turn
 
