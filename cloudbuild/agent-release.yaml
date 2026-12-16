@@ -1,0 +1,24 @@
+# SERVICE : Cloud Build (build config) — Agent Runtime
+# LAYER   : Deployment — agent release, merge side (Phase 7b, ADR-013)
+# WHY     : Runs when the agent changes on master, AFTER a human approval (trigger in
+#           terraform/bootstrap/agent_cicd.tf), as team-a's deploy identity. Deploys the PROD agent
+#           from the merged code: the code whose candidate passed the eval gate on the PR.
+#           GAP (POC): nothing here PROVES that this exact commit passed. A merged PR whose check
+#           was red, or a direct push to master, would still release after approval. Production
+#           closes this with branch protection (required check) plus a release step that refuses
+#           to deploy without a passing eval record for this commit (an attestation).
+
+steps:
+  - id: deploy-prod
+    name: python:3.12
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        set -euo pipefail
+        DEPLOY_AS="" bash scripts/agent-deploy-agentruntime.sh ${_AGENT}
+
+timeout: 3600s
+
+options:
+  logging: CLOUD_LOGGING_ONLY

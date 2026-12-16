@@ -28,3 +28,8 @@ output "deployer_service_account_email" {
   description = "The tenant team's deploy identity (its CI/CD pipeline runs as this)"
   value       = google_service_account.deployer.email
 }
+
+output "eval_service_account_email" {
+  description = "The tenant's eval identity (release gate: calls agents, reads truth, runs the judge)"
+  value       = google_service_account.eval.email
+}

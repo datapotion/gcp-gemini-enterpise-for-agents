@@ -14,6 +14,8 @@ WHY     : Deploys agents/<agent> to Agent Runtime in team-a. Every config key is
             max_instances 1   POC: one instance is plenty and caps the cost
           WHO deploys: team-a's deploy identity (sa-deploy-team-a), impersonated, exactly like 5a.
           Create if the agent doesn't exist (by display name), else update.
+          Phase 7b: --variant candidate deploys "<agent>-candidate" from the same source, with its OWN
+          identity (agt-<agent>-candidate) and gateway key: the PR pipeline evaluates it before release.
 """
 import argparse
 import os
@@ -66,7 +68,12 @@ def main() -> None:
     p.add_argument("--region", required=True)
     p.add_argument("--deploy-as", default="", help="service account to impersonate; empty = you")
     p.add_argument("--source-dir", required=True)
+    p.add_argument("--variant", default="",
+                   help="e.g. candidate: deploys <agent>-<variant> from the SAME source (Phase 7b)")
     a = p.parse_args()
+    # Phase 7b: a variant is a separate agent (own display name, identity and gateway key) built
+    # from the same source package. The package name always comes from the base agent.
+    display_name = f"{a.agent}-{a.variant}" if a.variant else a.agent
 
     creds, _ = google.auth.default(scopes=["https://www.googleapis.com/auth/cloud-platform"])
     if a.deploy_as:
@@ -75,20 +82,20 @@ def main() -> None:
             target_scopes=["https://www.googleapis.com/auth/cloud-platform"])
     runtimes = sdk_runtimes(a.project, a.region, creds)
 
-    package = a.agent.replace("-", "_")
+    package = a.agent.replace("-", "_")  # source package: sales-analyst -> sales_analyst
     config = {
-        "display_name": a.agent,
-        "description": f"{a.agent} (team-a), deployed by scripts/agent-deploy-agentruntime.sh",
+        "display_name": display_name,
+        "description": f"{display_name} (team-a), deployed by scripts/agent-deploy-agentruntime.sh",
         "source_packages": [package, "requirements-agentruntime.txt"],
         "entrypoint_module": f"{package}.agent_runtime",
         "entrypoint_object": "app",
         "requirements_file": "requirements-agentruntime.txt",
         "class_methods": CLASS_METHODS,
         "agent_framework": "google-adk",
-        "service_account": f"agt-{a.agent}@{a.project}.iam.gserviceaccount.com",
+        "service_account": f"agt-{display_name}@{a.project}.iam.gserviceaccount.com",
         "env_vars": {
             "LLM_GATEWAY_URL": "https://llm.platform.internal/v1/llm",
-            "LLM_GATEWAY_KEY": {"secret": f"llm-gateway-key-{a.agent}", "version": "latest"},
+            "LLM_GATEWAY_KEY": {"secret": f"llm-gateway-key-{display_name}", "version": "latest"},
             "TEAM_PROJECT_ID": a.project,
             "SALES_DATASET": "team_a_sales",
             "LITELLM_LOCAL_MODEL_COST_MAP": "True",  # no internet here either: don't fetch prices
@@ -105,14 +112,15 @@ def main() -> None:
         },
         "min_instances": 0,
         "max_instances": 1,
-        "labels": {"team": "team-a", "agent": a.agent, "managed-by": "script"},
+        "labels": {"team": "team-a", "agent": a.agent, "variant": a.variant or "prod",
+                   "managed-by": "script"},
     }
 
     os.chdir(a.source_dir)  # source_packages are paths relative to the agent's folder
 
     existing = [r for r in runtimes.list()
-                if getattr(r.api_resource, "display_name", "") == a.agent]
-    print(f">> {'updating' if existing else 'creating'} {a.agent} as {a.deploy_as or 'you'} "
+                if getattr(r.api_resource, "display_name", "") == display_name]
+    print(f">> {'updating' if existing else 'creating'} {display_name} as {a.deploy_as or 'you'} "
           f"(5-15 min: Agent Runtime builds an image from the source, then starts it)")
     if existing:
         # A PSC interface can't be changed on an existing agent: leave it out of the update, so the
@@ -123,7 +131,7 @@ def main() -> None:
         remote = runtimes.create(config=config)
 
     print(f">> deployed: {remote.api_resource.name}")
-    print(f"   ask it:  bash scripts/agent-ask-agentruntime.sh {a.agent} \"How many orders are in each status?\"")
+    print(f"   ask it:  bash scripts/agent-ask-agentruntime.sh {display_name} \"How many orders are in each status?\"")
 
 
 if __name__ == "__main__":

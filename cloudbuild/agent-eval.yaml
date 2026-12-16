@@ -1,0 +1,44 @@
+# SERVICE : Cloud Build (build config) — Agent Runtime + Gen AI evaluation service
+# LAYER   : Deployment — agent release gate, PR side (Phase 7b, ADR-013)
+# WHY     : Runs on every PR that touches the agent (trigger in terraform/bootstrap/agent_cicd.tf),
+#           as team-a's deploy identity (sa-deploy-team-a):
+#             1. deploy the PR's code as the CANDIDATE agent  <agent>-candidate
+#                (own identity agt-<agent>-candidate, own gateway key: own quota and analytics)
+#             2. run the eval gate against the candidate, as the EVAL identity (sa-eval-team-a,
+#                impersonated): agent calls, BigQuery truth and the judge's model calls
+#           The build fails when the gate fails, so the PR shows a red check: don't merge.
+#           Prod is never touched here: only agent-release.yaml deploys the prod agent.
+#
+# Cloud Build syntax notes:
+#   ${_NAME}  = substitution, filled in by Cloud Build (from the trigger)
+#   $$name    = a normal shell variable ($$ escapes it from Cloud Build)
+
+steps:
+  - id: deploy-candidate
+    name: python:3.12
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        set -euo pipefail
+        # The build already runs AS the deployer: no impersonation (DEPLOY_AS="").
+        DEPLOY_AS="" bash scripts/agent-deploy-agentruntime.sh ${_AGENT} candidate
+
+  - id: eval-gate
+    name: python:3.12
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        set -euo pipefail
+        export EVAL_TARGET="${_AGENT}-candidate"
+        export EVAL_RUN_AS="sa-eval-team-a@${_TEAM_A_PROJECT_ID}.iam.gserviceaccount.com"
+        # Exit code 1 = gate failed = build failed = red PR check.
+        bash scripts/agent-eval.sh ${_AGENT} --pause 45
+
+# Deploy (5-15 min: Agent Runtime builds an image) + eval (~7 min, paced for the gateway quota).
+timeout: 3600s
+
+options:
+  # Required when a build runs as a user-chosen service account.
+  logging: CLOUD_LOGGING_ONLY
