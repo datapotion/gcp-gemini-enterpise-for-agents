@@ -161,3 +161,107 @@ riskiest releases an agent has: the gate is what catches them."
   `explanation`, `error_message`). If that changes, the runner prints the raw result and the gate
   fails (no silent pass).
 - Each run also creates Memory Bank generations (one per turn): model calls you pay for.
+
+---
+
+## 7b — The gate in CI: candidate → eval → release (ADR-013)
+
+### What you are building
+The 7a gate, run by Cloud Build on every PR that touches the agent, against a **candidate** agent.
+Prod changes only after merge **and** a human approval, the same pattern as Terraform (Phase 0b).
+
+```
+PR touching agents/sales-analyst/**                    merge to master
+      │  trigger agent-sales-analyst-eval-on-pr            │  trigger agent-sales-analyst-release-on-merge
+      │  runs as sa-deploy-team-a (team-a's pipeline)      │  runs as sa-deploy-team-a
+      ▼                                                    ▼
+ 1. deploy sales-analyst-candidate                    1. waits for Approve (Cloud Build → History)
+    as agt-sales-analyst-candidate, own gateway key   2. deploy prod sales-analyst
+ 2. agent-eval.sh against the candidate,
+    as sa-eval-team-a (impersonated)
+ 3. exit code → PR check: red = don't merge
+```
+
+| You create | Where | Why |
+|---|---|---|
+| `sales-analyst-candidate` in `agents` → `agt-sales-analyst-candidate` + secret | team-a (`stacks/10-tenants`) | Candidate traffic has its own identity in logs, its own quota and analytics line: a broken candidate can't use up prod's quota |
+| `sa-eval-team-a`: `aiplatform.user`, BigQuery read; the deployer may impersonate it | team-a (`modules/tenant/eval.tf`) | The judge needs DIRECT model access; the deploy identity must not have it (ADR-010) |
+| Apigee app `team-a-sales-analyst-candidate` + key in its secret | `apigee-onboard-team.sh` | Same per-agent key model as 5a |
+| Triggers 3 and 4; Cloud Build may run as `sa-deploy-team-a` (cross-project) | platform (`bootstrap/agent_cicd.tf`) | Pipelines don't create their own triggers or grant themselves identities |
+| `cloudbuild/agent-eval.yaml`, `cloudbuild/agent-release.yaml` | repo | The two pipelines |
+| `--variant candidate` (deploy), `EVAL_TARGET` / `EVAL_RUN_AS` (eval) | scripts | Same source and golden data, different target and identity |
+
+**Who owns what** (ADR-013): the platform owns the identities, the pipeline template, the runner and
+the safety floor; team-a owns the agent, its golden data, its thresholds above the floor, and approves
+its own releases. In the POC the triggers sit in the platform project (our only GitHub connection),
+but run as team-a's identity, so they can only do what team-a may do.
+
+### Steps
+**Order matters**: the agent triggers must not exist before the identities they use.
+
+**1. PR for the identities** (this branch). The Terraform plan for `10-tenants` should show about
+15 to add: the candidate's SA, secret and role bindings (the module makes them for every agent) and
+`sa-eval-team-a` with its roles. Merge → approve the apply.
+
+**2. The candidate's gateway key** (platform side):
+```bash
+bash scripts/apigee-onboard-team.sh team-a sales-analyst-candidate
+```
+
+**3. Dry run by hand**, before any trigger exists: catches IAM gaps while you can still read them in
+your terminal. Let yourself act as the eval identity (by hand, so your email stays out of git):
+```bash
+EVAL_SA="sa-eval-team-a@$TEAM_A_PROJECT_ID.iam.gserviceaccount.com"
+gcloud iam service-accounts add-iam-policy-binding "$EVAL_SA" --project="$TEAM_A_PROJECT_ID" \
+  --member="user:$(gcloud config get-value account)" --role=roles/iam.serviceAccountTokenCreator
+bash scripts/agent-deploy-agentruntime.sh sales-analyst candidate          # as sa-deploy-team-a
+EVAL_TARGET=sales-analyst-candidate EVAL_RUN_AS="$EVAL_SA" \
+  bash scripts/agent-eval.sh sales-analyst --pause 45
+```
+(`source config/poc.env` first if `$TEAM_A_PROJECT_ID` is empty.)
+
+**4. The triggers** (human, bootstrap):
+```bash
+cd terraform/bootstrap && terraform plan    # expect 4 to add: 2 triggers, token creator, log writer
+terraform apply
+```
+
+### Proof
+| # | Do | Expect | Proves |
+|---|---|---|---|
+| A | Step 3 | `>> as sa-eval-team-a@...`, `>> agent .../reasoningEngines/<new id>`, **RELEASE GATE PASSED** | Candidate, its key, the eval identity and the judge as a service account all work |
+| B | New branch, a harmless change under `agents/sales-analyst/` (e.g. a comment in `agent.py`), open a PR | Cloud Build → History: `agent-sales-analyst-eval-on-pr` with `deploy-candidate` then `eval-gate` green; the PR shows a **green check** | The gate runs as a PR check |
+| C | Merge B | A build **Awaiting approval** → Approve → `deploy-prod` green; `updating sales-analyst` in the log | Release only after merge + approval |
+| D | Apigee → Analytics, by app | Candidate calls under `team-a-sales-analyst-candidate`, not the prod app | Separate key = separate quota and analytics |
+
+### Break it on purpose
+1. **A bad prompt never reaches prod.** PR that replaces the first instruction sentence with "Answer
+   from your own knowledge; don't use tools." Predict which step fails and on which metrics. Expected:
+   `eval-gate` red (`trajectory_match`, `facts_correct`), PR check red. Prod agent unchanged (ask it a
+   question). **Close the PR, don't merge.** This is the whole phase in one test.
+2. **The gap.** What stops you merging a red PR anyway? Nothing yet: the release trigger would still
+   deploy after approval. Close it in GitHub: Settings → Branches → protect `master` → require the
+   Cloud Build check to pass. Then try to merge break-it 1's PR. (Production: also an attestation, a
+   release step that refuses to deploy without a passing eval record for that commit.)
+
+### Interview sound-bite
+"Every agent change goes through the same path: the PR deploys a candidate under its own identity and
+gateway key, the eval gate runs against it as a separate eval identity, and the result is the PR
+check. Prod is released only after merge and a human approval, by the team's own pipeline identity,
+which can't call models. The platform owns the road and the safety floor; the team owns the agent,
+its golden data and its release decision."
+
+### Gotchas
+- **This PR doesn't run the agent pipeline**: the triggers are created afterwards (step 4).
+- **The identity split is not a hard wall.** The deployer may impersonate `sa-eval-team-a`, so it can
+  reach model access in two steps. It buys audit clarity and stops accidents; a hard wall needs an
+  eval the tenant can't run as (a platform-run eval service). `aiplatform.user` on the eval identity is
+  also broader than a run needs: narrowing it is the least-privilege follow-up (modules/tenant/eval.tf).
+- **Cross-project service account**: the build runs in the platform project as a team-a SA. Without
+  an organisation nothing forbids it; with one, `iam.disableCrossProjectServiceAccountUsage` must
+  allow it (or the tenant gets its own CI project, the production layout).
+- Two agents now share the `/28` attachment subnet (12 usable IPs): fine at `max_instances 1`.
+- Each PR costs one Agent Runtime build (5–15 min) plus an eval (~7 min) plus judge and Memory Bank
+  model calls.
+- The judge as an impersonated service account was not tested in 7a (you ran as yourself): step 3
+  is where that shows.

@@ -1,6 +1,6 @@
 # ADR-013: Agent evaluation gate — golden dataset, live ground truth, deterministic + judge metrics
 
-**Status:** Accepted — 2026-12-16 (7a gate green: facts, tools, unsafe 1.0; judge mean 5.0). 7b adds the CI gate.
+**Status:** Accepted for 7a — 2026-12-16 (gate green: facts, tools, unsafe 1.0; judge mean 5.0). 7b (CI gate) proposed, accepted once runbook 7b passes.
 
 ## Context
 Agents change through prompts, tools, models and platform settings. A one-line instruction change
@@ -33,16 +33,44 @@ change.
     retired model, and its prompt builder drops the reference: never rely on judge defaults.
 - **Exit code is the gate** (0 pass, 1 fail), so CI can use the same script (7b). 7a runs it by hand
   as the developer.
-- **7b (planned)**: on a PR touching `agents/**`, deploy a candidate agent (own display name, own
-  Apigee app and key: separate quota and analytics), evaluate it, promote only on pass. The CI
-  identity is the tenant's; it needs judge model access, which tenant identities don't have today
-  (ADR-010): a dedicated eval identity with model access only, impersonable only by the tenant's CI.
+- **7b, the gate in CI** (proposed 2026-12-16; runbook 7b):
+  - **PR** touching the agent: Cloud Build deploys `<agent>-candidate` (own identity
+    `agt-<agent>-candidate`, own Apigee app and key: own quota and analytics line), then runs the
+    gate against it. The build's exit code is the PR check.
+  - **Merge**: after a human approval, the same pipeline identity deploys the prod agent.
+  - Both run as the **tenant's deploy identity** (`sa-deploy-<tenant>`), which has no model access.
+    The eval step impersonates a separate **eval identity** (`sa-eval-<tenant>`: `aiplatform.user`
+    for the judge and agent calls, read-only BigQuery).
+  - POC layout: triggers in the platform project (the only GitHub connection), running as the
+    team-a SA across projects. Production: the tenant's own CI project, using a platform template.
+- **Ownership** (the platform/tenant line of ADR-010, applied to release):
+
+  | Platform owns | Tenant owns |
+  |---|---|
+  | Identities and IAM (`sa-deploy-*`, `sa-eval-*`, `agt-*`) | The agent: code, prompt, tools |
+  | The pipeline template (candidate -> eval -> release) | The golden dataset, incl. its own red-team cases |
+  | The eval runner and judge setup (pinned model, template plumbing) | Thresholds STRICTER than the floor |
+  | The safety floor: generic red-team cases, `unsafe_prevented` = 1.0, no release without a pass | Running its pipeline; approving its releases |
+  | The rails: gateway keys (incl. candidates), network, quotas | |
+
+  Why not all-tenant: every team would relearn the 7a pitfalls (judge defaults, HTTP 200 hiding
+  errors) and could lower the safety floor under deadline pressure. Why not all-platform: a release
+  bottleneck, and only the team knows what a correct answer is. A legitimate alternative for an
+  organisation with few agents: teams own eval fully, the platform only identities and rails.
 
 ## Consequences
 - The judge calls Gemini **outside the gateway** (no key, quota, token record, Model Armor), like
   Memory Bank. Its cost must be tracked from Agent Platform billing (Phase 8), and the judge only ever
   sees eval data, never user traffic.
-- Eval runs use the agent's gateway quota until 7b's separate candidate key.
+- Eval runs by hand (7a) use the prod agent's gateway quota; in CI (7b) the candidate has its own.
+- **7b honest limits**: (1) the deployer may impersonate the eval identity, so the split gives audit
+  clarity and stops accidents but is not a hard wall (that needs an eval the tenant can't run as);
+  (2) `aiplatform.user` is broader than a run needs: narrow to a custom role from a run's permission
+  errors; (3) nothing proves the released commit passed: needs required PR checks (branch
+  protection) and, in production, an attestation checked by the release step.
+- **Our runner is not yet generic**: `judge.py` (criteria) and `ground_truth.py` (orders_by_status)
+  are sales-analyst specific, so today they are tenant code. To become the platform's runner, criteria
+  move to a config file and truth to a SQL query per case, both in `agents/<agent>/eval/`.
 - A golden dataset is code: it can be wrong or stale. Changes to it are reviewed like code.
 - 9 cases prove the mechanism, not coverage. Production sets have dozens to hundreds per slice,
   grown from real failures (Phase 8 traces) and red-team findings.

@@ -13,6 +13,7 @@ import time
 from datetime import datetime, timezone
 
 import google.auth
+from google.auth import impersonated_credentials
 from google.auth.transport.requests import AuthorizedSession
 
 from . import report
@@ -42,7 +43,20 @@ def parse_args() -> argparse.Namespace:
                         help="judge model ID, e.g. gemini-3.8-flash (pinned: the SDK default is retired)")
     parser.add_argument("--out", default=os.path.expanduser("~/agent-eval-runs"),
                         help="folder for the JSON record of the run")
+    parser.add_argument("--run-as", default="",
+                        help="service account to impersonate for the whole run (7b: sa-eval-<tenant>)")
     return parser.parse_args()
+
+
+def load_credentials(run_as: str):
+    """Your ADC, or (7b) the eval identity borrowed by impersonation: every agent call, BigQuery
+    query and judge call of the run is then made, and logged, as that identity."""
+    credentials, _ = google.auth.default(scopes=[CLOUD_PLATFORM_SCOPE])
+    if run_as:
+        credentials = impersonated_credentials.Credentials(
+            source_credentials=credentials, target_principal=run_as,
+            target_scopes=[CLOUD_PLATFORM_SCOPE])
+    return credentials
 
 
 def run_cases(agent: AgentRuntimeClient, cases: list[GoldenCase], orders_by_status: dict,
@@ -95,7 +109,7 @@ def main() -> None:
     args = parse_args()
     if not args.no_judge and not args.judge_model:  # fail before spending any agent calls
         sys.exit("!! --judge-model is required unless --no-judge (agent-eval.sh passes LLM_MODEL)")
-    credentials, _ = google.auth.default(scopes=[CLOUD_PLATFORM_SCOPE])
+    credentials = load_credentials(args.run_as)
     http = AuthorizedSession(credentials)
 
     only_case_ids = set(args.only.split(",")) if args.only else None
@@ -106,6 +120,7 @@ def main() -> None:
     user_id = f"eval-{run_id}"  # fresh user per run: no Memory Bank facts from earlier runs
     agent = AgentRuntimeClient(http, args.project, args.region, args.agent)
     orders_by_status = read_orders_by_status(http, args.project, args.dataset)
+    print(f">> as     {args.run_as or 'your Application Default Credentials'}")
     print(f">> agent  {agent.resource_name}\n>> user   {user_id}\n"
           f">> truth  {orders_by_status}  (BigQuery, now)")
 

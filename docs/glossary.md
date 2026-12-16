@@ -96,3 +96,6 @@ Old names still appear in code and APIs (`vertexai`, `aiplatform.googleapis.com`
 | **Trajectory** | The tools an agent called, in order, to reach its answer; scored by exact / in-order / any-order match, precision, recall | The lineage of a query result |
 | **Release gate** | Thresholds an agent must meet before it is promoted; the eval's exit code stops the pipeline | A failing dbt test that blocks the deploy |
 | **Adaptive rubric** | Evaluation-service metric where the judge writes pass/fail checks for each prompt, then grades against them; score = pass rate | Test cases generated per input |
+| **Candidate agent** | A separate deployment of the changed agent (own name, identity and key), evaluated before anything reaches prod | A staging table loaded and tested before the swap |
+| **Promotion / release** | Deploying the code that passed the gate to the prod agent, after a human approval | Swapping staging into production |
+| **Attestation** | A signed record that a check passed for an exact commit; a release step can refuse to deploy without it | A data-quality certificate attached to a load |

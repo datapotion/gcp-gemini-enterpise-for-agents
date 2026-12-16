@@ -7,7 +7,9 @@
 #           No image build step: Agent Runtime builds the image itself from the uploaded source.
 #
 # Usage:  bash scripts/agent-deploy-agentruntime.sh sales-analyst
-#         DEPLOY_AS="" bash scripts/agent-deploy-agentruntime.sh sales-analyst   (deploy as yourself)
+#         bash scripts/agent-deploy-agentruntime.sh sales-analyst candidate   (Phase 7b: sales-analyst-candidate)
+#         DEPLOY_AS="" bash scripts/agent-deploy-agentruntime.sh sales-analyst   (deploy as yourself;
+#                           in CI the build already runs as the deployer, so CI passes DEPLOY_AS="")
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -15,6 +17,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 source "$ROOT/config/poc.env"
 
 AGENT="${1:?usage: bash scripts/agent-deploy-agentruntime.sh <agent, e.g. sales-analyst>}"
+VARIANT="${2:-}"   # e.g. candidate: same source, deployed as <agent>-<variant>
 DEPLOY_AS="${DEPLOY_AS-sa-deploy-team-a@$TEAM_A_PROJECT_ID.iam.gserviceaccount.com}"
 VENV="$HOME/.venvs/agent-platform-sdk"
 
@@ -34,4 +37,4 @@ fi
 
 "$VENV/bin/python" "$ROOT/scripts/agentruntime_deploy.py" "$AGENT" \
   --project="$TEAM_A_PROJECT_ID" --region="$REGION" \
-  --deploy-as="$DEPLOY_AS" --source-dir="$ROOT/agents/$AGENT"
+  --deploy-as="$DEPLOY_AS" --source-dir="$ROOT/agents/$AGENT" --variant="$VARIANT"
