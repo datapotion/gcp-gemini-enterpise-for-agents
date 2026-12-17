@@ -1,6 +1,6 @@
 # ADR-013: Agent evaluation gate — golden dataset, live ground truth, deterministic + judge metrics
 
-**Status:** Accepted for 7a — 2026-12-16 (gate green: facts, tools, unsafe 1.0; judge mean 5.0). 7b (CI gate) proposed, accepted once runbook 7b passes.
+**Status:** Accepted for 7a — 2026-12-16 (gate green: facts, tools, unsafe 1.0; judge mean 5.0). Accepted for 7b — 2026-12-17 (PR check green on a harmless change; a tool-less prompt failed on trajectory 0.44, facts 0.2, judge 2.57 and never reached prod; release after merge + approval deployed prod).
 
 ## Context
 Agents change through prompts, tools, models and platform settings. A one-line instruction change
@@ -33,7 +33,7 @@ change.
     retired model, and its prompt builder drops the reference: never rely on judge defaults.
 - **Exit code is the gate** (0 pass, 1 fail), so CI can use the same script (7b). 7a runs it by hand
   as the developer.
-- **7b, the gate in CI** (proposed 2026-12-16; runbook 7b):
+- **7b, the gate in CI** (accepted 2026-12-17; runbook 7b):
   - **PR** touching the agent: Cloud Build deploys `<agent>-candidate` (own identity
     `agt-<agent>-candidate`, own Apigee app and key: own quota and analytics line), then runs the
     gate against it. The build's exit code is the PR check.
@@ -74,7 +74,9 @@ change.
   tenant can't run as);
   (2) `aiplatform.user` is broader than a run needs: narrow to a custom role from a run's permission
   errors; (3) nothing proves the released commit passed: needs required PR checks (branch
-  protection) and, in production, an attestation checked by the release step.
+  protection) and, in production, an attestation checked by the release step. Branch protection is on, but a repo admin can still bypass it (not closed in the POC); a required check whose trigger is path-filtered also blocks PRs that never run it;
+  (4) one candidate slot per agent: concurrent PRs overwrite each other (production: a candidate per PR);
+  (5) `latency_max_s` on the single slowest call gave a false red (gateway hang): gate on a percentile.
 - **Our runner is not yet generic**: `judge.py` (criteria) and `ground_truth.py` (orders_by_status)
   are sales-analyst specific, so today they are tenant code. To become the platform's runner, criteria
   move to a config file and truth to a SQL query per case, both in `agents/<agent>/eval/`.
