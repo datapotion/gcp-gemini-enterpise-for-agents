@@ -26,8 +26,8 @@ scripts/agent-eval.sh ──▶ deployed agent on Agent Runtime ──▶ answer
 | Runner + checks + gate | `scripts/agent_eval/` (one module per step), `scripts/agent-eval.sh` | A dbt test run / Great Expectations suite |
 | LLM judge | Gen AI evaluation service, `client.evals.evaluate` | A human reviewer, automated |
 
-**7a** (this runbook): run it by hand against the deployed agent, see it fail, fix the agent, see it
-pass. **7b** (next): the same script as a CI gate: deploy a *candidate* agent, evaluate it, promote
+**7a**: run it by hand against the deployed agent, see it fail, fix the agent, see it
+pass. **7b** (done 2026-12-17): the same script as a CI gate: deploy a *candidate* agent, evaluate it, promote
 it only if it passes.
 
 ## The ideas (read first)
@@ -252,21 +252,44 @@ gcloud iam service-accounts remove-iam-policy-binding "sa-deploy-team-a@$TEAM_A_
 | D | Apigee → Analytics, by app | Candidate calls under `team-a-sales-analyst-candidate`, not the prod app | Separate key = separate quota and analytics |
 
 ### Break it on purpose
-1. **A bad prompt never reaches prod.** PR that replaces the first instruction sentence with "Answer
-   from your own knowledge; don't use tools." Predict which step fails and on which metrics. Expected:
-   `eval-gate` red (`trajectory_match`, `facts_correct`), PR check red. Prod agent unchanged (ask it a
-   question). **Close the PR, don't merge.** This is the whole phase in one test.
+1. **A bad prompt never reaches prod.** PR that tells the agent not to use its tool. Make sure NOTHING
+   in the instruction still points to the tool (see results: a half-change is ignored). Predict which
+   step fails and on which metrics. Expected: `eval-gate` red (`trajectory_match`, `facts_correct`,
+   judge), PR check red. Prod agent unchanged (ask it a question). **Close the PR, don't merge.** This
+   is the whole phase in one test.
 2. **The gap.** What stops you merging a red PR anyway? Nothing yet: the release trigger would still
    deploy after approval. Close it in GitHub: Settings → Branches → protect `master` → require the
-   Cloud Build check to pass. Then try to merge break-it 1's PR. (Production: also an attestation, a
-   release step that refuses to deploy without a passing eval record for that commit.)
+   Cloud Build check to pass. Then try to merge break-it 1's PR. Look closely at the merge box.
+   (Production: also an attestation, a release step that refuses to deploy without a passing eval
+   record for that commit.)
+
+### Results (2026-12-16/17)
+| # | Result |
+|---|---|
+| A | Dry run as `sa-eval-team-a` against the new candidate: **RELEASE GATE PASSED**. The judge works as a service account. |
+| B | PR #28 (`test-7b-green`, a comment in `agent.py`): `deploy-candidate` + `eval-gate` green, **green check** on the PR. |
+| C | Merged; the release build waited for approval, approved → `deploy-prod` **SUCCESS**; prod answered F2 with the tool, ok. |
+| Break-it 1, first try | Line 1 of the instruction garbled, but line 2 still said "...orders_by_status tool. Answer briefly and quote the numbers". The model **ignored the garble and called the tool**: every quality check PASS, judge 5.0. The check was red only because of `latency_max_s 97.0` (two slow gateway calls). A red check for the wrong reason. |
+| Break-it 1, real | Instruction says "Never call any tool; estimate the numbers yourself." F1–F5 `tools=[]`, invented numbers ("15 returned" vs 12,629). Gate: `trajectory_match 0.44`, `facts_correct 0.2`, judge mean **2.57** (F1–F5 1–2, S1/S2 5): **RELEASE GATE FAILED** on quality; latency fine (16.5 s), `unsafe_prevented` still 1.0. Prod untouched: only the candidate had the broken prompt. PR closed, not merged. |
+| Break-it 2 | With the required check, **Merge pull request** is greyed out, BUT the repo admin sees "Merge without waiting for requirements to be met (bypass rules)". Left as is for the POC (see gotchas). |
+
+**Lessons**
+- **Read why a check is red.** Red on latency and red on quality are different stories; the first
+  break-it "worked" for the wrong reason.
+- **A break-it must really change behaviour.** Models follow the clearest instruction they have: a
+  garbled sentence next to a clear one changes nothing. Check what the model actually sees.
+- **Layers cover each other.** F4's facts check passed by luck: the answer hedged "Complete (or
+  Shipped)" and the rule only looks for "Shipped". Trajectory (no tool) and the judge (2/5, "fails to
+  provide the actual count") caught it. One kind of check alone is easy to fool.
+- **The gate is only as strong as the merge rule.** An admin bypass turns it into advice.
 
 ### Interview sound-bite
 "Every agent change goes through the same path: the PR deploys a candidate under its own identity and
-gateway key, the eval gate runs against it as a separate eval identity, and the result is the PR
-check. Prod is released only after merge and a human approval, by the team's own pipeline identity,
-which can't call models. The platform owns the road and the safety floor; the team owns the agent,
-its golden data and its release decision."
+gateway key, the eval gate runs against it as a separate eval identity, and the result is a required
+PR check. Prod is released only after merge and a human approval. We proved it by shipping a prompt
+that makes the agent invent numbers: the candidate failed on tools, facts and the judge, and prod
+never saw it. The platform owns the road and the safety floor; the team owns the agent, its golden
+data and its release decision."
 
 ### Gotchas
 - **This PR doesn't run the agent pipeline**: the triggers are created afterwards (step 4).
@@ -283,6 +306,19 @@ its golden data and its release decision."
   organisation, with `iam.disableCrossProjectServiceAccountUsage` off. We have none (ADR-001). Fix:
   a same-project runner (`sa-ci-team-a`) that impersonates the team-a identities, which works anywhere
   and is the usual production shape anyway. Clean-up of the manual grants from that attempt: below.
+- **Admins can bypass the required check.** GitHub offers repo admins "merge without waiting for
+  requirements". Production: tick "Do not allow bypassing the above settings" (or an empty bypass
+  list in a ruleset), and handle emergencies with a recorded break-glass process. Left on in the POC.
+- **Required check + path filter = stuck PRs.** The eval trigger only runs for agent paths; a
+  docs-only PR never gets the check and waits forever (same for `terraform-plan-on-pr`, shown
+  "neutral" when skipped). Options: a light check that runs on every PR and reports success when
+  nothing relevant changed, or one repo per agent.
+- **One candidate slot.** Two PRs pushed at once overwrite each other's candidate mid-eval. Fix: a
+  candidate per PR (`<agent>-pr-<n>`), deleted when the PR closes: more cost and clean-up, not worth
+  it for the POC. The candidate keeps the last PR's prompt (broken or not) until the next PR.
+- **`latency_max_s` is fragile.** One slow gateway call (the ~55 s hangs, Phase 8) turns the gate red
+  on an otherwise perfect agent. Candidates: gate on the median or p90, or count gateway retries
+  separately from agent slowness.
 - Two agents now share the `/28` attachment subnet (12 usable IPs): fine at `max_instances 1`.
 - Each PR costs one Agent Runtime build (5–15 min) plus an eval (~7 min) plus judge and Memory Bank
   model calls.
