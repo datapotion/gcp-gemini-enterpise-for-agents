@@ -1,6 +1,6 @@
 # ADR-014: Registries — Agent Registry as the catalog, entries as code, models stay at the gateway
 
-**Status:** Proposed — 2026-12-17. Accepted once runbook 6a passes.
+**Status:** Accepted — 2026-12-18 (runbook 6a: central catalog written by the pipeline, read per identity; local catalog auto-registers plain ADK agents).
 
 ## Context
 Clients ask "how do teams find the agents, tools and endpoints that already exist, and how does the
@@ -17,7 +17,9 @@ the platform owns the rails, tenants own their agents (ADR-010).
 - **Agent Registry is the catalog** for agents, endpoints and (later) MCP tool servers.
 - **Two levels:**
   - **Local**: the API is on in every tenant project (`modules/tenant`), so Agent Runtime agents
-    there are registered automatically, visible to that project only.
+    there are registered automatically, visible to that project only. Verified: plain ADK agents
+    too (type `CUSTOM`, no skills), backfilled for agents deployed before the API was on, with
+    their URLs, framework and **runtime identity** (`agt-*`), updated on every deploy.
   - **Central**: the platform project's registry, the catalog every team reads. Automatic
     aggregation across projects needs a **management boundary** on a folder or organisation; without
     one, the platform registers entries **as code** (`stacks/60-registry/catalog.tf`).
@@ -40,7 +42,8 @@ the platform owns the rails, tenants own their agents (ADR-010).
 - **Manual entries drift.** The registry neither checks URLs nor follows the agent. Our prod ID is
   stable (the release updates the agent in place), but a rename or re-create leaves a dead entry
   until `catalog.tf` changes. Production: auto-registration with a management boundary, or the
-  release pipeline updates the entry after each deploy.
+  release pipeline updates the entry after each deploy. Without an org, a middle way: a scheduled job
+  copies selected entries from each local catalog (which never drift) into the central one.
 - **No versioning** in the registry; git is the history of the catalog.
 - **Viewer sees every entry** in the central catalog, other tenants' included. Descriptions and URLs
   must hold nothing secret; access stays with IAM, network and gateway keys.
