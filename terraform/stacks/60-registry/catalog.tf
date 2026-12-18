@@ -12,7 +12,7 @@ locals {
   # The prod agent's Agent Runtime ID (the number at the end of its resource name). It stays the
   # same across releases: the deploy script UPDATES the agent with this display name in place.
   # Find it with the command in runbook 6a, step 2, and replace SET-ME before opening the PR.
-  sales_analyst_engine_id = "SET-ME"
+  sales_analyst_engine_id = "6717568269600948224"
 
   agent_runtime_api = "https://${var.region}-aiplatform.googleapis.com/v1"
 }
