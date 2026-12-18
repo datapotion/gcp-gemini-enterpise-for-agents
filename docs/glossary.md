@@ -99,3 +99,9 @@ Old names still appear in code and APIs (`vertexai`, `aiplatform.googleapis.com`
 | **Candidate agent** | A separate deployment of the changed agent (own name, identity and key), evaluated before anything reaches prod | A staging table loaded and tested before the swap |
 | **Promotion / release** | Deploying the code that passed the gate to the prod agent, after a human approval | Swapping staging into production |
 | **Attestation** | A signed record that a check passed for an exact commit; a release step can refuse to deploy without it | A data-quality certificate attached to a load |
+| **Agent Registry** | Agent Platform's catalog of agents, MCP servers, tools, endpoints and skills: what exists, what it does, where to call it | Dataplex / a data catalog |
+| **Management boundary** | A folder or organisation setting that lets one project's registry see the agents of every project under it | A catalog that crawls every database in the company |
+| **Registry Service / Endpoint** | A Service is the writable registry entry; the registry shows it as a read-only Agent, MCP server or Endpoint (a non-agent API, like our gateway) | The table you load vs the view people query |
+| **A2A / agent card** | Agent-to-Agent protocol; the agent card is a JSON self-description (skills, URL, auth) other agents read to decide whether to call it | A dataset's schema + README that a pipeline can read |
+| **MCP server** | A server that offers tools to agents over the Model Context Protocol | A shared UDF library |
+| **Agent Gateway** | Google's enforcement point for agent traffic: checks the registry and IAM, applies Model Armor before an agent reaches a tool or another agent | A firewall with an allow-list from the catalog |

@@ -24,6 +24,8 @@ resource "google_project_service" "this" {
                                     # (billing, IAM, sessions); Google runs their compute in its own project.
                                     # Enabling the API gives NOBODY model access: that still needs an IAM
                                     # role (agents have none).
+    "agentregistry.googleapis.com", # Phase 6a: Agent Runtime agents in this project are registered automatically
+                                    # in this project's own Agent Registry (local catalog, ADR-014).
   ])
 
   project            = var.project_id
