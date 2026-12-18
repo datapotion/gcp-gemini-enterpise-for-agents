@@ -21,13 +21,13 @@ search by skill) are deferred: see ADR-014.
   team-a project                                  platform project (central catalog)
   ┌──────────────────────────────┐               ┌──────────────────────────────────────┐
   │ Agent Registry (local)       │   no org =    │ Agent Registry                       │
-  │  sales-analyst      (auto?)  │   no automatic│  llm-gateway          Endpoint  (TF) │
+  │  sales-analyst      (auto)   │   no automatic│  llm-gateway          Endpoint  (TF) │
   │  sales-analyst-candidate     │ ─────X──────▶ │  team-a-sales-analyst Agent     (TF) │
   │  only team-a sees these      │   copy        │  read by sa-deploy-team-a (viewer)   │
   └──────────────────────────────┘               └──────────────────────────────────────┘
   ```
   - **Local**: every project with the API on has its own registry. Agent Runtime agents in it are
-    registered automatically. Only that project's users see them.
+    registered automatically, plain ADK agents included (proof C). Only that project's users see them.
   - **Central**: to see *other* projects' agents automatically, the registry needs a **management
     boundary**, set on a folder or organisation. We have neither (ADR-001), so the platform copies
     entries into its own registry **by hand, as code** (`stacks/60-registry/catalog.tf`). Third time
@@ -87,12 +87,36 @@ git commit -am "6a: prod sales-analyst ID in the catalog" && git push
 |---|---|---|---|
 | A | `gcloud agent-registry endpoints list --project=$PLATFORM_PROJECT_ID --location=$REGION` and `gcloud agent-registry agents list --project=$PLATFORM_PROJECT_ID --location=$REGION` | `llm-gateway` in the first; `team-a-sales-analyst` in the second, with its description | The central catalog, written by the pipeline |
 | B | Same two commands with `--impersonate-service-account=sa-deploy-team-a@$TEAM_A_PROJECT_ID.iam.gserviceaccount.com`; then with `sa-eval-team-a@...` | Deployer: the same lists. Eval identity: **PERMISSION_DENIED** | Read access is granted per identity, like everything else |
-| C | `gcloud agent-registry agents list --project=$TEAM_A_PROJECT_ID --location=$REGION` | **Predict first.** Docs say Agent Runtime agents register automatically, but only show A2A examples. Do `sales-analyst` and `sales-analyst-candidate` appear? Is `llm-gateway` there? | What the local catalog holds, and that the two catalogs don't merge without an org |
+| C | `gcloud agent-registry agents list --project=$TEAM_A_PROJECT_ID --location=$REGION` | **Predict first.** Do `sales-analyst` and `sales-analyst-candidate` appear (they are not A2A)? Is `llm-gateway` there? | What the local catalog holds, and that the two catalogs don't merge without an org |
 | D | `URL=$(gcloud agent-registry services describe team-a-sales-analyst --project=$PLATFORM_PROJECT_ID --location=$REGION --format='value(interfaces[0].url)'); echo $URL; curl -sS -H "Authorization: Bearer $(gcloud auth print-access-token)" "${URL%:streamQuery}" \| jq .displayName` | `"sales-analyst"` | The catalog's address leads to the real agent (today) |
 
-If C shows nothing: deploy once (`bash scripts/agent-deploy-agentruntime.sh sales-analyst`) and look
-again; registration may happen at deploy time. Record the answer either way: it decides whether
-auto-registration helps non-A2A agents at all.
+### Results (2026-12-18)
+A, B and D as expected: both central entries listed; the deployer reads them, `sa-eval-team-a` gets
+PERMISSION_DENIED; the entry's URL leads to the live `sales-analyst`. D is the check a real
+platform schedules: follow every manual entry, alert on a dead URL (drift), because the catalog
+gives an address, not access and not a guarantee.
+
+**C answered the open question: plain ADK agents ARE registered automatically.** Team-a's local
+catalog lists three agents:
+
+| Entry | Type | What the registry filled in by itself |
+|---|---|---|
+| `sales-analyst` | `CUSTOM` (not A2A) | `:query` and `:streamQuery` URLs; `Framework: google-adk`; **`RuntimeIdentity: agt-sales-analyst`**; `RuntimeReference` (the reasoningEngine) |
+| `sales-analyst-candidate` | `CUSTOM` | the same, with `agt-sales-analyst-candidate` |
+| `Workspace Agent` | `A2A_AGENT`, `global` | A Google-built agent present in every project: an agent card with **skills** (`create_presentation`) |
+
+What to read from it:
+- **Registration is backfilled and follows the agent.** `sales-analyst` shows `createTime`
+  2026-12-15 (its first deploy, days before the API was on) and `updateTime` at its latest
+  deploy. Automatic entries can't go stale the way `catalog.tf` can.
+- **The automatic entry knows more than our manual one**: which identity runs the agent and which
+  framework built it. That is governance data (who acts as what), not just a phone book.
+- **Our agents have no skills**: `CUSTOM` entries carry URLs and attributes only. The Workspace Agent
+  shows what an A2A card adds: skills other agents can search. That is the deferred A2A step.
+- **The candidate is listed too**: the local catalog shows everything deployed, scratch included.
+  The central catalog is curated: only what the platform vouches for.
+- **The two catalogs stay apart**: `llm-gateway` is not in team-a's list, the candidate is not in
+  the central one. Without an organisation nothing aggregates them.
 
 ## Break it on purpose
 1. **A ghost in the catalog.** As yourself (project owner), register an agent that doesn't exist:
