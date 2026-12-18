@@ -98,6 +98,12 @@ locals {
       project = google_project.team_a.project_id
       role    = "roles/secretmanager.admin"
     }
+    # Phase 6a: register agents and endpoints in the central catalog (stacks/60-registry, ADR-014).
+    # Editor, not admin: create/update/delete entries; no bindings, no skill IAM policies.
+    "platform|roles/agentregistry.editor" = {
+      project = var.platform_project_id
+      role    = "roles/agentregistry.editor"
+    }
   }
 }
 
