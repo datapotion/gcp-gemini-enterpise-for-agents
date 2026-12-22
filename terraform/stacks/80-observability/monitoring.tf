@@ -11,7 +11,9 @@
 locals {
   metric_prefix = "logging.googleapis.com/user"
   # The same metric under its PromQL name: dots -> underscores, the first slash -> a colon.
-  promql_tokens = "logging_googleapis_com:user_llm_gateway_tokens"
+  # A log-based metric can exist on many resource types, so PromQL must be told which one: "global",
+  # the ResourceType set in the proxy policy ML-UsageLog. Without it the alert is rejected (400).
+  promql_tokens_sum = "logging_googleapis_com:user_llm_gateway_tokens_sum{monitored_resource=\"global\"}"
 }
 
 resource "google_monitoring_dashboard" "platform" {
@@ -91,7 +93,7 @@ resource "google_monitoring_dashboard" "platform" {
                 # A distribution metric holds a count, a sum and buckets. PromQL reads its _sum:
                 # the total tokens, not the average or a percentile.
                 timeSeriesQuery = {
-                  prometheusQuery = "sum by (app) (increase(${local.promql_tokens}_sum[5m]))"
+                  prometheusQuery = "sum by (app) (increase(${local.promql_tokens_sum}[5m]))"
                 }
               }]
             }
@@ -203,7 +205,7 @@ resource "google_monitoring_alert_policy" "token_burn" {
     display_name = "One app used more than 200k tokens in an hour"
     # A threshold on a DISTRIBUTION needs a number: PromQL sums the tokens (_sum) per app.
     condition_prometheus_query_language {
-      query               = "sum by (app) (increase(${local.promql_tokens}_sum[1h])) > 200000"
+      query               = "sum by (app) (increase(${local.promql_tokens_sum}[1h])) > 200000"
       duration            = "0s"
       evaluation_interval = "300s"
     }
