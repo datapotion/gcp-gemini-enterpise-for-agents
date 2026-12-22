@@ -160,7 +160,9 @@ resource "google_monitoring_alert_policy" "gateway_errors" {
   conditions {
     display_name = "5xx responses from the gateway"
     condition_threshold {
-      filter          = "metric.type=\"${local.metric_prefix}/llm_gateway_requests\" AND metric.label.status=monitoring.regex.full_match(\"5.*\")"
+      # resource.type is mandatory in an alert filter (the API rejects it otherwise, a plan cannot see
+      # that). It must match ResourceType in the proxy policy ML-UsageLog.
+      filter          = "metric.type=\"${local.metric_prefix}/llm_gateway_requests\" AND resource.type=\"global\" AND metric.label.status=monitoring.regex.full_match(\"5.*\")"
       comparison      = "COMPARISON_GT"
       threshold_value = 0
       duration        = "0s"

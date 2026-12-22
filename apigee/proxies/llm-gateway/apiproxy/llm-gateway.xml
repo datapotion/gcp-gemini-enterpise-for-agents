@@ -28,6 +28,7 @@
     <Policy>SC-ModelArmorResponse</Policy>
     <Policy>JS-ReadResponseVerdict</Policy>
     <Policy>RF-ResponseBlocked</Policy>
+    <Policy>ML-UsageLog</Policy>
   </Policies>
   <ProxyEndpoints>
     <ProxyEndpoint>default</ProxyEndpoint>

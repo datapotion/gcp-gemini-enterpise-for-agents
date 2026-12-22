@@ -132,6 +132,9 @@ d. Commit and push: `git add -A apigee && git commit -m "8: usage log in the gat
 After merge: approve the **Terraform apply first**, then the **agent release** (the agent's trace
 permission must exist before prod starts sending traces).
 
+If the apply fails with `Cannot find metric that matches type`, the new log-based metric is not
+visible to Monitoring yet (up to ~10 minutes). Wait, then retry the same build.
+
 **4. Deploy the gateway** (revision 7):
 ```bash
 bash scripts/apigee-deploy-proxy.sh
