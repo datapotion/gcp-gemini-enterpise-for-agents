@@ -104,6 +104,16 @@ locals {
       project = var.platform_project_id
       role    = "roles/agentregistry.editor"
     }
+    # Phase 8: log sink to BigQuery and log-based metrics (stacks/80-observability, ADR-015).
+    "platform|roles/logging.configWriter" = {
+      project = var.platform_project_id
+      role    = "roles/logging.configWriter"
+    }
+    # Phase 8: dashboards and alert policies (stacks/80-observability).
+    "platform|roles/monitoring.editor" = {
+      project = var.platform_project_id
+      role    = "roles/monitoring.editor"
+    }
   }
 }
 

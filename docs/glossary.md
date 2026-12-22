@@ -105,3 +105,11 @@ Old names still appear in code and APIs (`vertexai`, `aiplatform.googleapis.com`
 | **A2A / agent card** | Agent-to-Agent protocol; the agent card is a JSON self-description (skills, URL, auth) other agents read to decide whether to call it | A dataset's schema + README that a pipeline can read |
 | **MCP server** | A server that offers tools to agents over the Model Context Protocol | A shared UDF library |
 | **Agent Gateway** | Google's enforcement point for agent traffic: checks the registry and IAM, applies Model Armor before an agent reaches a tool or another agent | A firewall with an allow-list from the catalog |
+| **Trace / span** | A trace follows one request; each step in it (agent, tool, model call) is a span with a start, an end and attributes | A query plan with stage timings |
+| **OpenTelemetry (OTel)** | The open standard for traces, metrics and logs; ADK and Agent Runtime emit it, Cloud Trace stores it | A common log format every tool understands |
+| **PostClientFlow** (Apigee) | The last proxy flow, after the response is sent; it runs even after an error, so logging there sees every request | A `finally` block |
+| **Log sink** | A rule that copies matching log entries to BigQuery, Cloud Storage or Pub/Sub | A CDC stream into the warehouse |
+| **Log-based metric** | A Cloud Monitoring metric computed from log entries: a counter, or a distribution of a number in the log | An aggregate table refreshed every minute |
+| **Distribution metric** | A metric whose value is a histogram (count, sum, buckets) per interval: percentiles, or the sum via PromQL `_sum` | A pre-aggregated histogram column |
+| **Showback / chargeback** | Showback reports what each team used; chargeback bills each team its share of the cost | Usage report vs internal invoice |
+| **Billing export** | Cloud Billing's line-by-line costs written to BigQuery (console setup, data hours later) | The invoice as a fact table |

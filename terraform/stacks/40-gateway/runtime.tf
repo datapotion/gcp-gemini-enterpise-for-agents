@@ -24,6 +24,7 @@ resource "google_project_iam_member" "apigee_runtime" {
   for_each = toset([
     "roles/aiplatform.user", # call Gemini models
     "roles/modelarmor.user", # call sanitizeUserPrompt / sanitizeModelResponse
+    "roles/logging.logWriter", # Phase 8: MessageLogging writes one usage line per request (ADR-015)
   ])
 
   project = var.platform_project_id
