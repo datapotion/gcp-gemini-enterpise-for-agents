@@ -1,0 +1,10 @@
+<!-- One JSON line per request into Cloud Logging (log llm-gateway-usage, platform project).
+     Runs in the PostClientFlow: after the response is sent, also after errors. Values are quoted
+     strings on purpose: an empty variable can never break the JSON. -->
+<MessageLogging name="ML-UsageLog">
+  <CloudLogging>
+    <LogName>projects/{organization.name}/logs/llm-gateway-usage</LogName>
+    <Message contentType="application/json">{"messageid":"{messageid}","app":"{developer.app.name:unknown}","api":"{llm.api:none}","model":"{llm.model:none}","status":"{message.status.code:0}","fault":"{fault.name:none}","prompt_verdict":"{armor.matchState:NOT_CHECKED}","response_verdict":"{armorResp.matchState:NOT_CHECKED}","tokens_prompt":"{llm.tokens.prompt:0}","tokens_completion":"{llm.tokens.completion:0}","tokens_total":"{llm.tokens.total:0}","model_latency_ms":"{llm.target.latency_ms:0}","received_ms":"{client.received.start.timestamp:0}","sent_ms":"{client.sent.end.timestamp:0}"}</Message>
+    <ResourceType>global</ResourceType>
+  </CloudLogging>
+</MessageLogging>
