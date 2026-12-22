@@ -28,6 +28,9 @@
     <Request/>
     <Response>
       <Step>
+        <Name>JS-ReadUsage</Name>
+      </Step>
+      <Step>
         <Name>JS-PrepareResponseCheck</Name>
       </Step>
       <Step>
@@ -45,9 +48,6 @@
       <Step>
         <Name>RF-ResponseBlocked</Name>
         <Condition>(armorResp.matchState = "MATCH_FOUND")</Condition>
-      </Step>
-      <Step>
-        <Name>JS-ReadUsage</Name>
       </Step>
     </Response>
   </PostFlow>

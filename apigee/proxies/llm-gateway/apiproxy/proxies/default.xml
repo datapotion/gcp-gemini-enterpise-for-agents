@@ -105,6 +105,18 @@
     <Response/>
   </PostFlow>
 
+    <!-- Runs after the response is sent, even when the proxy returned an error (Phase 8).
+    PostClientFlow ML-UsageLog → one usage line per request
+     -->
+  <PostClientFlow name="PostClientFlow">
+    <Response>
+      <Step>
+        <Name>ML-UsageLog</Name>
+      </Step>
+    </Response>
+  </PostClientFlow>
+
+
   <HTTPProxyConnection>
     <BasePath>/v1/llm</BasePath>
   </HTTPProxyConnection>

@@ -24,6 +24,7 @@ resource "google_project_service" "this" {
                                     # (billing, IAM, sessions); Google runs their compute in its own project.
                                     # Enabling the API gives NOBODY model access: that still needs an IAM
                                     # role (agents have none).
+    "telemetry.googleapis.com",     # Phase 8: Agent Runtime exports traces through the Telemetry API
     "agentregistry.googleapis.com", # Phase 6a: Agent Runtime agents in this project are registered automatically
                                     # in this project's own Agent Registry (local catalog, ADR-014).
   ])
@@ -54,6 +55,9 @@ resource "google_project_iam_custom_role" "agent_telemetry" {
     "logging.logEntries.create",
     "monitoring.timeSeries.create",
     "cloudtrace.traces.patch",
+    # Phase 8: Agent Runtime sends traces through the Telemetry API (OTLP), not the Trace API.
+    # Verify the name first (runbook 8a, step 0): a wrong permission fails the whole apply.
+    "telemetry.traces.write",#checked this is the one
   ]
 
   depends_on = [google_project_service.this]

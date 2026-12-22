@@ -19,7 +19,7 @@ Agents are deliberately simple; the platform is the point.
 | 6 | Registries: models, agents, tools (native Agent Platform registry if available at the time; else Apigee API hub or own catalog, recorded in an ADR) | **6a done** (Agent Registry: central catalog as code, local auto-registration verified; ADR-014) — [runbook](docs/phases/phase-6-registry.md) |
 | 6b | RAG / knowledge layer, build vs buy: (1) managed search first (Google's managed search / RAG Engine) as the baseline; (2) own build on BigQuery vector search: event-triggered ingestion (new/changed/deleted docs), embeddings via the gateway, per-document permission filtering, inside the perimeter, Model Armor on retrieved text; ADR records the decision (connectors, Document AI parsing, hybrid search + reranking noted, not built) | |
 | 7 | Evaluation gate in CI, using the Agent Platform evaluation service: 7a golden dataset + live ground truth + LLM judge, run by hand; 7b candidate agent → eval → promote in Cloud Build | **done** (7a ✔ gate green; 7b ✔ PR gate + approved release) — [runbook](docs/phases/phase-7-evaluation.md) |
-| 8 | Monitoring (agent tracing from ADK + Agent Runtime in Cloud Trace) + cost optimization | |
+| 8 | Monitoring (agent tracing from ADK + Agent Runtime in Cloud Trace) + cost optimization | **in progress** (8a + 8b written: traces, gateway usage log, metrics, billing export, chargeback; ADR-015) — [runbook](docs/phases/phase-8-observability-cost.md) |
 | 9 | Gemini Enterprise rollout (the employee app, distinct from the Agent Platform): publish our agents to it | |
 | 10 | Packaging + consulting artefacts | |
 

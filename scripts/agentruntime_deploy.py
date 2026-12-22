@@ -101,6 +101,15 @@ def main() -> None:
             "LITELLM_LOCAL_MODEL_COST_MAP": "True",  # no internet here either: don't fetch prices
             "DEBUG_EGRESS_TOOL": "1",                # POC proof tool (agent.py); remove for prod
             "ENABLE_MEMORY": "1",                    # Memory Bank: read + write memories (agent.py)
+            # Phase 8 (ADR-015): OpenTelemetry traces, logs and metrics from the ADK app into the
+            # agent's project (Cloud Trace via the Telemetry API). Spans: invoke_agent,
+            # execute_tool, generate_content, with token counts.
+            "GOOGLE_CLOUD_AGENT_ENGINE_ENABLE_TELEMETRY": "true",
+            "OTEL_SEMCONV_STABILITY_OPT_IN": "gen_ai_latest_experimental",
+            # Prompts and answers are NOT captured on purpose: they can hold personal data, and
+            # traces are readable by anyone with trace access in the project. Turning it on
+            # (OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT) is a privacy decision, not a
+            # debugging switch.
         },
         "psc_interface_config": {
             "network_attachment": f"projects/{a.project}/regions/{a.region}/networkAttachments/na-team-a-agents",

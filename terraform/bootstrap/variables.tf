@@ -49,3 +49,9 @@ variable "labels" {
     managed-by = "terraform"
   }
 }
+
+variable "team_a_budget_amount" {
+  description = "Phase 8: monthly budget alert for team-a's project only, in the billing account's currency. Alerts only."
+  type        = number
+  default     = 400
+}
