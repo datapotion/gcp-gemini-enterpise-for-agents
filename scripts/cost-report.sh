@@ -28,10 +28,30 @@ case "$REPORT" in
   *) echo "!! unknown report: $REPORT (tokens|blocked|services|outside|chargeback)" >&2; exit 1 ;;
 esac
 
-# Table names can't be query parameters in BigQuery, so the project ID is filled in as text;
-# the number of days is a real parameter (@days).
-QUERY="$(sed "s/@@PLATFORM@@/$PLATFORM_PROJECT_ID/g" "$ROOT/observability/sql/$SQL_FILE")"
+# run_sql <sql file> [extra bq query flags]
+# Table names can't be query parameters in BigQuery, so the project ID is filled in as text; the
+# number of days is a real parameter (@days). The SQL goes in on stdin: as an argument, bq reads
+# its leading "--" comment as a command-line flag and fails.
+run_sql() {
+  local sql_file="$1"; shift
+  sed "s/@@PLATFORM@@/$PLATFORM_PROJECT_ID/g" "$ROOT/observability/sql/$sql_file" \
+    | bq --quiet query --project_id="$PLATFORM_PROJECT_ID" --use_legacy_sql=false --max_rows=100 \
+        --parameter="days:INT64:$DAYS" "$@"
+}
 
 echo ">> $REPORT, last $DAYS days ($SQL_FILE)"
-bq query --project_id="$PLATFORM_PROJECT_ID" --use_legacy_sql=false --max_rows=100 \
-  --parameter="days:INT64:$DAYS" "$QUERY"
+if [ "$REPORT" != "chargeback" ]; then
+  run_sql "$SQL_FILE"
+  exit 0
+fi
+
+# Chargeback = two queries, because the two datasets are in different locations (see 05a).
+COST_ROW="$(run_sql 05a_platform_model_cost.sql --format=csv | tail -n +2)"
+if [ -z "$COST_ROW" ]; then
+  echo "!! no model cost for $PLATFORM_PROJECT_ID in the billing export yet (it lags by hours)" >&2
+  exit 1
+fi
+IFS=, read -r PLATFORM_COST BILLING_CURRENCY <<< "$COST_ROW"
+echo ">> the platform's model bill: $PLATFORM_COST $BILLING_CURRENCY"
+run_sql "$SQL_FILE" --parameter="platform_cost:FLOAT64:$PLATFORM_COST" \
+  --parameter="billing_currency:STRING:$BILLING_CURRENCY"
