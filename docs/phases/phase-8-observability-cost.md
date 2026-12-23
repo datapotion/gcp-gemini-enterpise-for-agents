@@ -171,6 +171,46 @@ Terraform: a channel holds a person's address.)
 
 **Predict before G**: which team-a SKUs will be there, and which surprise would worry you?
 
+### Results (2026-12-22, updated 2026-12-23)
+| Proof | Result |
+|---|---|
+| A traces | **Passed.** 5 spans, 5.6 s, 896 tokens in / 265 out (below) |
+| B usage log, C blocked prompt, D dashboard, E `tokens` report | **Passed** |
+| I budget `tenant-team-a` | **Passed** |
+| F `services`, G `outside`, H `chargeback` | **Pending**: the export is on, but one day later the billing data for these reports still wasn't there. Their SQL has never run on real billing data |
+| Break-its 1 and 2 | **Skipped.** So two things are built but unproven: that the token-burn alert fires (and reaches someone), and that a blocked *answer* records its tokens (C only covers a blocked *prompt*, which uses none) |
+
+**Reading trace A.** `invoke_workflow` is ADK's wrapper around the whole run (one per question, even
+with a single agent); `invoke_agent` is one agent's turn; its children ran one after another:
+
+| Span | Time | What happened |
+|---|---|---|
+| `generate_content` (1st) | 2.19 s | The model answers "run `orders_by_status`": it can't query BigQuery itself |
+| `execute_tool orders_by_status` | 0.66 s | The agent runs the query; no model involved |
+| `generate_content` (2nd) | 1.95 s | The model gets the tool result and writes the answer |
+
+- **74% of the time is the model, 12% the tool.** Tuning the query would barely help; fewer or
+  faster model calls would.
+- **One question = two gateway requests**: two usage lines, and two of the 5 requests a minute.
+- LiteLLM calls **do** get their own span, named `openai/gateway-default`: the agent only knows the
+  gateway's alias, never the real model.
+- **Blocked prompt:** one failure turns three spans red (model call → agent → workflow), and there is
+  no tool span. Start from the deepest red span: the root cause is there.
+
+### When the billing data arrives (F, G, H)
+Run F first. Go on to G and H only when F shows team-a costs from 2026-12-15 onwards (Memory Bank
+and the judge started then). **A blank G is not a pass**: "no data yet" and "nobody bypasses the
+gateway" look the same, and we know two things do bypass it.
+
+### Lessons
+- **A green plan is not a valid configuration.** The plan never asks Google to check an alert query
+  or filter; only the apply does. The token-burn alert failed that way.
+- **Where you put a dataset decides what you can join it with.** The export (`US`) and the usage log
+  (`us-central1`) can't be joined, and a dataset can't be moved. Chargeback therefore runs in two
+  steps: one total from the bill, passed as a parameter to the query on the usage log.
+- **Deploying the gateway doesn't deploy the agent.** The first trace check was empty because the
+  agent release was still waiting for approval, so the agent ran without telemetry.
+
 ## Break it on purpose
 1. **An alert that fires.** In the console, lower the token-burn policy's threshold from 200000 to
    1000. Ask the agent 3 questions. Expect an incident within ~5 minutes naming the app. Then run
@@ -208,8 +248,13 @@ someone has decided who may read them."
   works for both. That is why the log uses `message.status.code`.
 - **Agent Runtime sends traces through the Telemetry API** (OTLP), not the older Trace API: the
   agent needs `telemetry.traces.write`, which our custom role didn't have.
-- **Not verified, check during the proofs**: whether LiteLLM model calls appear as spans; whether
-  a metrics scope can include another project without an organisation (step 6); whether Agent
-  Runtime labels (`agent`, `variant`) reach the billing export.
+- **"Trace storage is not initialized"** in Trace explorer means the project has received no trace
+  data yet: check that the agent was released with the telemetry variables before looking at IAM.
+- **PromQL on a log-based metric must name the resource**: `{monitored_resource="global"}`. Threshold
+  filters need `resource.type="global"` for the same reason. Both must match `ResourceType` in
+  `ML-UsageLog`.
+- **`bq query "$SQL"` fails if the SQL starts with a `--` comment** (read as a flag). Send it on stdin.
+- **Still open**: whether a metrics scope can include another project without an organisation (step
+  6, result not recorded); whether Agent Runtime labels (`agent`, `variant`) reach the billing export.
 - **Cloud Logging is free up to an allotment per project per month**; logging every request at
   real volume costs money. Production: sample, or keep the usage log lean (we log no prompts).

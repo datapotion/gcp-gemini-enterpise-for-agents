@@ -1,6 +1,8 @@
 # ADR-015: Observability and cost — agent traces, the gateway as the meter, billing export for the bill
 
-**Status:** Proposed — 2026-12-22. Accepted once runbook 8 (8a + 8b) passes.
+**Status:** Accepted for tracing and metering — 2026-12-23 (runbook 8, proofs A–E and I). The
+billing-export reports (proofs F–H: services, spend outside the gateway, chargeback) are built but not
+yet checked against real billing data, and the token-burn alert has not been seen firing.
 
 ## Context
 Clients ask three things once agents run: "why was it slow or wrong?", "is it healthy?" and "what
@@ -20,7 +22,8 @@ skipped token counting when the response guardrail blocked an answer, although t
 - **The bill as data.** Cloud Billing export to BigQuery (`billing_export`, multi-region for the
   backfill), enabled by a human (it has no API). Reports as SQL in git (`observability/sql`).
 - **Chargeback = platform model cost × token share per app.** Model cost billed to a tenant project
-  = spend outside the gateway, reported, not hidden.
+  = spend outside the gateway, reported, not hidden. Two queries, not a join: the export is in `US`, the
+  usage log in our region, and BigQuery can't join across locations. One total travels, not the tables.
 - **Two alerts, each with an action**: gateway 5xx (fix the backend), token burn per app (rotate the
   key). Notification channels are set by hand: they hold personal addresses.
 - **Budgets per tenant, alerts only.** No automatic billing cut-off.
